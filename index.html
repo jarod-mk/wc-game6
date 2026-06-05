@@ -1,0 +1,2991 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<meta name="theme-color" content="#1a2332"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-title" content="MK-WC 게임"/>
+<link rel="manifest" href="./manifest.webmanifest"/>
+<link rel="icon" href="./mk-icon.svg"/>
+<link rel="apple-touch-icon" href="./mk-icon.svg"/>
+<title>MK-WC 영어 단어·독해 게임</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  body { margin: 0; font-family: 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; overscroll-behavior-y: contain; }
+  button, input, textarea { font-family: inherit; touch-action: manipulation; }
+  button { -webkit-tap-highlight-color: transparent; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .spin { animation: spin 1s linear infinite; display:inline-block; }
+  .hidden-file-input { display:none; }
+  @media (max-width: 640px) {
+    body { min-width: 320px; }
+    button { min-height: 44px; }
+    input, textarea, button { font-size: 16px !important; }
+    textarea { line-height: 1.55 !important; }
+  }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect, useRef } = React;
+
+/* ── 색상 토큰 ── */
+const C = {
+  ink:"#1e1e1b", cream:"#f5f0e8", paper:"#fffdf8",
+  teal:"#0f766e", tealLight:"#d7f0ec",
+  coral:"#e26d5c", coralLight:"#fde7e2",
+  gold:"#c9910a",
+  border:"#e2d9c8", muted:"#9a948a",
+  dark:"#1a2332", darkCard:"#222b3a", darkBorder:"#2e3a4e", darkText:"#c8d4e2",
+};
+
+/* ── SVG 아이콘 ── */
+const SVGS = {
+  Volume2:`<path d="M11 5L6 9H2v6h4l5 4V5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>`,
+  Repeat:`<polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/>`,
+  ArrowRight:`<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>`,
+  ArrowLeft:`<path d="M19 12H5"/><path d="m12 19-7-7 7-7"/>`,
+  RotateCcw:`<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>`,
+  Check:`<path d="M20 6 9 17l-5-5"/>`,
+  X:`<path d="M18 6 6 18"/><path d="m6 6 12 12"/>`,
+  Plus:`<path d="M5 12h14"/><path d="M12 5v14"/>`,
+  Trash2:`<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/>`,
+  Save:`<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/>`,
+  Wand2:`<path d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72z"/><path d="m14 7 3 3"/><path d="M5 6v4"/><path d="M19 14v4"/><path d="M10 2v2"/><path d="M7 8H3"/><path d="M21 16h-4"/><path d="M11 3H9"/>`,
+  Home:`<path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>`,
+  BookOpen:`<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 0 3-3h7z"/>`,
+  Headphones:`<path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/>`,
+  ListOrdered:`<line x1="10" x2="21" y1="6" y2="6"/><line x1="10" x2="21" y1="12" y2="12"/><line x1="10" x2="21" y1="18" y2="18"/><path d="M4 6h1v4"/><path d="M4 10h2"/><path d="M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"/>`,
+  Sparkles:`<path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/><path d="M4 17v2"/><path d="M5 18H3"/>`,
+  Pencil:`<path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/>`,
+  GraduationCap:`<path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/>`,
+  UserCog:`<circle cx="9" cy="7" r="4"/><path d="M3 21v-2a4 4 0 0 1 4-4h4"/><circle cx="19" cy="17" r="3"/><path d="M19 14v1"/><path d="M19 20v1"/><path d="M16.3 15.3l.7.7"/><path d="M21 19l.7.7"/><path d="M22 15.3l-.7.7"/><path d="M16 19l-.7.7"/>`,
+  Loader2:`<path d="M21 12a9 9 0 1 1-6.219-8.56"/>`,
+  ChevronDown:`<path d="m6 9 6 6 6-6"/>`,
+  ChevronUp:`<path d="m18 15-6-6-6 6"/>`,
+};
+
+function Icon({ name, size=18, color="currentColor", className="", style={} }) {
+  const paths = SVGS[name] || "";
+  return (
+    <span className={className} style={{ display:"inline-flex", alignItems:"center", ...style }}
+      dangerouslySetInnerHTML={{ __html:
+        `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24"
+          fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+          style="flex-shrink:0">${paths}</svg>` }} />
+  );
+}
+
+/* ── TTS ── */
+function useTTS() {
+  const vRef = useRef([]);
+  const loadVoicesRef = useRef(null);
+  useEffect(() => {
+    const load = () => { vRef.current = window.speechSynthesis?.getVoices() || []; };
+    loadVoicesRef.current = load;
+    load();
+    const synth = window.speechSynthesis;
+    if (synth?.addEventListener) synth.addEventListener("voiceschanged", load);
+    else if (synth) synth.onvoiceschanged = load;
+    return () => {
+      if (synth?.removeEventListener) synth.removeEventListener("voiceschanged", load);
+      else if (synth?.onvoiceschanged === load) synth.onvoiceschanged = null;
+    };
+  }, []);
+  const canSpeak = () => !!(window.speechSynthesis && window.SpeechSynthesisUtterance);
+  const pickVoice = (lang) => {
+    loadVoicesRef.current?.();
+    const vs = vRef.current.filter(v => v.lang?.startsWith(lang));
+    const fem = ["female","여성","yuna","sora","heami","한국의","samantha","zira","us english"];
+    return vs.find(v => fem.some(h => v.name.toLowerCase().includes(h))) || vs[0];
+  };
+  const makeUtterance = (text, lang, onStart, onFinish) => {
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = lang;
+    u.rate = lang.startsWith("ko") ? 0.95 : 0.9;
+    u.volume = 1;
+    const v = pickVoice(lang.slice(0,2));
+    if (v) u.voice = v;
+    u.onstart = () => onStart?.();
+    u.onend = () => onFinish?.(true);
+    u.onerror = () => onFinish?.(false);
+    return u;
+  };
+  const speak = (text, lang="en-US") => new Promise(res => {
+    const clean = String(text || "").trim();
+    if (!clean || !canSpeak()) { res(false); return; }
+    const synth = window.speechSynthesis;
+    synth.cancel();
+    let done = false;
+    const finish = (ok=true) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      res(ok);
+    };
+    const timer = setTimeout(()=>finish(false), Math.min(Math.max(clean.length * 140, 3500), 22000));
+    try {
+      synth.speak(makeUtterance(clean, lang, null, finish));
+      synth.resume?.();
+      setTimeout(()=>synth.resume?.(), 250);
+    } catch(e) {
+      finish(false);
+    }
+  });
+  const speakAll = (lines, lang="en-US", onActive=()=>{}) => new Promise(res => {
+    const clean = (Array.isArray(lines) ? lines : [lines]).map(s=>String(s || "").trim()).filter(Boolean);
+    if (!clean.length) { res(true); return; }
+    if (!canSpeak()) { res(false); return; }
+    const synth = window.speechSynthesis;
+    synth.cancel();
+    let done = false;
+    let ended = 0;
+    let anyError = false;
+    let started = false;
+    const totalMs = Math.min(
+      Math.max(clean.join(" ").length * 150 + clean.length * 900, 7000),
+      90000
+    );
+    const finishAll = (ok=true) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      onActive(-1);
+      res(started || (ok && !anyError));
+    };
+    const timer = setTimeout(()=>finishAll(started), totalMs);
+    try {
+      clean.forEach((line, i) => {
+        const u = makeUtterance(
+          line,
+          lang,
+          () => { started = true; onActive(i); },
+          ok => {
+            if (ok === false) anyError = true;
+            ended += 1;
+            if (ended >= clean.length) finishAll(true);
+          }
+        );
+        synth.speak(u);
+      });
+      synth.resume?.();
+      setTimeout(()=>synth.resume?.(), 250);
+    } catch(e) {
+      finishAll(false);
+    }
+  });
+  const stop = () => window.speechSynthesis?.cancel();
+  return { speak, speakAll, stop };
+}
+
+const TTS_HELP_MESSAGE = "이 브라우저에서는 음성 재생이 지원되지 않거나 차단되었습니다. 카카오톡 안에서 열었다면 오른쪽 위 메뉴에서 Chrome 또는 Safari로 열어 다시 시도해 주세요.";
+
+/* ── 샘플 데이터 ── */
+const SAMPLE = {
+  id:"sample-1", title:"2025 고1 모의고사 20번 (샘플)",
+  koreanFull:[
+    "많은 사람들은 재능이 타고나는 것이라고 믿는다.",
+    "하지만 연구는 노력이 타고난 능력보다 훨씬 더 중요하다는 것을 보여준다.",
+    "학생들이 규칙적으로 연습할 때, 그들의 뇌는 더 강한 연결을 형성한다.",
+    "그 결과, 한때 불가능해 보였던 기술들이 시간이 지나면서 자연스러워진다.",
+    "그러므로 누구든지 계속 노력한다면 향상될 수 있다.",
+  ],
+  englishSentences:[
+    "Many people believe that talent is something you are born with.",
+    "However, research shows that effort matters far more than natural ability.",
+    "When students practice regularly, their brains form stronger connections.",
+    "As a result, skills that once seemed impossible become natural over time.",
+    "Therefore, anyone can improve if they keep trying.",
+  ],
+  koreanChunks:[
+    ["많은 사람들은","믿는다","재능이","타고나는 것이라고"],
+    ["하지만 연구는 보여준다","노력이","훨씬 더 중요하다는 것을","타고난 능력보다"],
+    ["학생들이","규칙적으로 연습할 때","그들의 뇌는","더 강한 연결을 형성한다"],
+    ["그 결과","한때 불가능해 보였던 기술들이","시간이 지나면서","자연스러워진다"],
+    ["그러므로 누구든지","향상될 수 있다","계속 노력한다면"],
+  ],
+  vocab:{
+    talent:    {ko:"재능",     syn:["gift","ability","aptitude"],        ant:["weakness","inability","flaw"]},
+    effort:    {ko:"노력",     syn:["work","attempt","exertion"],         ant:["ease","laziness","idleness"]},
+    practice:  {ko:"연습하다", syn:["train","rehearse","drill"],          ant:["neglect","ignore","skip"]},
+    ability:   {ko:"능력",     syn:["skill","capacity","talent"],         ant:["inability","weakness","incapacity"]},
+    impossible:{ko:"불가능한", syn:["unachievable","hopeless","unfeasible"],ant:["possible","achievable","feasible"]},
+    improve:   {ko:"향상되다", syn:["enhance","develop","advance"],       ant:["worsen","decline","deteriorate"]},
+    natural:   {ko:"자연스러운",syn:["normal","instinctive","innate"],    ant:["artificial","forced","fake"]},
+    believe:   {ko:"믿다",     syn:["think","trust","accept"],            ant:["doubt","reject","deny"]},
+  },
+};
+
+const GEMINI_MODEL = "gemini-2.5-flash-lite";
+const WORD_CACHE_KEY = "english_word_cache_v2";
+const UNITS_STORAGE_KEY = "mk_wc_units_v1";
+const SUPABASE_URL = "https://pespqxjpwplltiginbjq.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_GHgOcM5VerwipdHhXcoEGw_MF_lHOWf";
+const CLASSROOM_STORAGE_KEY = "mk_wc_classroom_id";
+const STUDENT_SESSION_KEY = "mk_wc_student_session_v1";
+const TEACHER_ADMIN_FUNCTION = "mk-classroom-admin";
+const STUDENT_API_FUNCTION = "mk-student-api";
+
+const VOCAB_RESPONSE_SCHEMA = {
+  type:"OBJECT",
+  properties:{
+    words:{
+      type:"ARRAY",
+      items:{
+        type:"OBJECT",
+        properties:{
+          word:{ type:"STRING" },
+          meanings:{ type:"ARRAY", items:{ type:"STRING" } },
+          syn:{ type:"ARRAY", items:{ type:"STRING" } },
+          ant:{ type:"ARRAY", items:{ type:"STRING" } }
+        },
+        required:["word","meanings","syn","ant"]
+      }
+    }
+  },
+  required:["words"]
+};
+
+function cleanJsonText(text) {
+  const stripped = (text || "").replace(/```json|```/g, "").trim();
+  const first = stripped.indexOf("{");
+  const last = stripped.lastIndexOf("}");
+  return first >= 0 && last >= first ? stripped.slice(first, last + 1) : stripped;
+}
+
+function sleep(ms) {
+  return new Promise(res => setTimeout(res, ms));
+}
+
+async function callGeminiJSON(apiKey, prompt, maxOutputTokens=800, responseSchema=null) {
+  if (!apiKey) throw new Error("NO_GEMINI_KEY");
+  let lastErr = null;
+  for (let attempt=0; attempt<2; attempt++) {
+    try {
+      const generationConfig = {
+        temperature:0.15,
+        maxOutputTokens,
+        responseMimeType:"application/json"
+      };
+      if (responseSchema && !(attempt === 1 && lastErr?.status === 400)) {
+        generationConfig.responseSchema = responseSchema;
+      }
+
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`, {
+        method:"POST",
+        headers:{
+          "Content-Type":"application/json",
+          "x-goog-api-key": apiKey
+        },
+        body: JSON.stringify({
+          contents:[{ parts:[{ text: prompt }] }],
+          generationConfig
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        const err = new Error(data?.error?.message || "Gemini API 오류");
+        err.status = res.status;
+        throw err;
+      }
+      const text = (data.candidates || [])
+        .flatMap(c => c.content?.parts || [])
+        .map(p => p.text || "")
+        .join("");
+      return JSON.parse(cleanJsonText(text));
+    } catch(e) {
+      lastErr = e;
+      if (responseSchema && e.status === 400 && attempt === 0) {
+        await sleep(500);
+        continue;
+      }
+      if (e.status && e.status < 500 && e.status !== 429) break;
+      if (attempt === 0) await sleep(800);
+    }
+  }
+  throw lastErr;
+}
+
+function askForGeminiKey(currentKey, onChangeKey) {
+  const k = window.prompt("Gemini API Key 입력 (Google AI Studio 무료 티어):", currentKey || "");
+  if (k === null) return "";
+  const trimmed = k.trim();
+  onChangeKey(trimmed);
+  return trimmed;
+}
+
+const IRREGULAR_VERBS = {
+  am:"be", are:"be", is:"be", was:"be", were:"be", been:"be", being:"be",
+  has:"have", had:"have", does:"do", did:"do", done:"do",
+  going:"go", doing:"do", having:"have", making:"make", taking:"take", using:"use",
+  giving:"give", coming:"come", becoming:"become", writing:"write", moving:"move",
+  living:"live", driving:"drive", deciding:"decide", improving:"improve", practicing:"practice",
+  creating:"create", changing:"change", believing:"believe", seeming:"seem",
+  decided:"decide", improved:"improve", practiced:"practice", created:"create", changed:"change",
+  believed:"believe", seemed:"seem", used:"use", moved:"move", lived:"live",
+  died:"die", tied:"tie", lied:"lie", agreed:"agree", related:"relate", required:"require", influenced:"influence",
+  went:"go", gone:"go", got:"get", gotten:"get", made:"make", took:"take", taken:"take",
+  came:"come", became:"become", saw:"see", seen:"see", wrote:"write", written:"write",
+  read:"read", spoke:"speak", spoken:"speak", gave:"give", given:"give", found:"find",
+  thought:"think", taught:"teach", bought:"buy", brought:"bring", caught:"catch",
+  felt:"feel", left:"leave", kept:"keep", slept:"sleep", met:"meet", paid:"pay",
+  said:"say", told:"tell", heard:"hear", lost:"lose", won:"win", ran:"run",
+  built:"build", understood:"understand", chose:"choose", chosen:"choose", grew:"grow",
+  grown:"grow", knew:"know", known:"know", flew:"fly", flown:"fly", ate:"eat",
+  eaten:"eat", began:"begin", begun:"begin", broke:"break", broken:"break",
+  drove:"drive", driven:"drive", rose:"rise", risen:"rise", fell:"fall", fallen:"fall",
+  sent:"send", spent:"spend", held:"hold", set:"set", put:"put", cost:"cost"
+};
+
+const IRREGULAR_NOUNS = {
+  children:"child", people:"person", men:"man", women:"woman", feet:"foot", teeth:"tooth",
+  mice:"mouse", geese:"goose", oxen:"ox", lives:"life", knives:"knife", wives:"wife",
+  leaves:"leaf", halves:"half", shelves:"shelf", wolves:"wolf", loaves:"loaf", crises:"crisis",
+  analyses:"analysis", theses:"thesis", criteria:"criterion", phenomena:"phenomenon"
+};
+
+const KEEP_FINAL_S = new Set([
+  "news","series","species","means","physics","mathematics","economics","politics",
+  "ethics","gymnastics","headquarters","crossroads","analysis","basis","crisis",
+  "thesis","class","glass","grass","pass","this","ourselves","yourselves","themselves",
+  "ours","hers"
+]);
+
+const DOUBLE_CONSONANT = /([bcdfghjklmnpqrstvwxyz])\1$/;
+
+const FINAL_E_VERB_BASES = new Set([
+  "achieve","admire","agree","argue","arrive","assume","base","believe","care",
+  "cause","change","close","compare","confuse","continue","create","dance","decide",
+  "decrease","describe","desire","encourage","ensure","experience","explore","face",
+  "force","free","imagine","improve","include","increase","influence","inspire",
+  "introduce","like","live","love","locate","manage","measure","move","notice","organize",
+  "place","please","practice","prepare","produce","provide","raise","realize","receive",
+  "recognize","reduce","refuse","relate","remove","require","save","separate","share",
+  "rehearse","solve","state","translate","use","value"
+]);
+
+const MISSING_FINAL_E_FIXES = {
+  achiev:"achieve", admir:"admire", agre:"agree", argu:"argue", arriv:"arrive",
+  assum:"assume", believ:"believe", caus:"cause", chang:"change", clos:"close",
+  compar:"compare", confus:"confuse", continu:"continue", creat:"create",
+  decid:"decide", decreas:"decrease", describ:"describe", desir:"desire",
+  encourag:"encourage", ensur:"ensure", experienc:"experience", explor:"explore",
+  fac:"face", forc:"force", imagin:"imagine", improv:"improve", includ:"include",
+  increas:"increase", influenc:"influence", inspir:"inspire", introduc:"introduce",
+  lik:"like", liv:"live", lov:"love", manag:"manage", measur:"measure",
+  mov:"move", notic:"notice", organiz:"organize", plac:"place", pleas:"please",
+  practic:"practice", prepar:"prepare", produc:"produce", provid:"provide",
+  rais:"raise", realiz:"realize", receiv:"receive", recogniz:"recognize",
+  reduc:"reduce", refus:"refuse", rehears:"rehearse", relat:"relate", remov:"remove", requir:"require",
+  sav:"save", separat:"separate", shar:"share", solv:"solve", stat:"state",
+  translat:"translate", valu:"value", ourselve:"ourselves", yourselve:"yourselves",
+  themselve:"themselves"
+};
+
+function cleanWordToken(word) {
+  return (word || "")
+    .toLowerCase()
+    .replace(/[’']/g, "'")
+    .replace(/'s$/,"")
+    .replace(/[^a-z]/g,"");
+}
+
+function tokenizeEnglishWords(sentence) {
+  return (String(sentence || "").match(/[A-Za-z]+(?:[’'][A-Za-z]+)?/g) || [])
+    .map(s => s.trim())
+    .filter(Boolean);
+}
+
+function wordFormCandidates(word) {
+  const w = cleanWordToken(word);
+  const candidates = [];
+  const add = v => { if (v && !candidates.includes(v)) candidates.push(v); };
+  if (!w) return candidates;
+
+  add(IRREGULAR_VERBS[w]);
+  add(IRREGULAR_NOUNS[w]);
+  add(MISSING_FINAL_E_FIXES[w]);
+
+  if (w.endsWith("ies") && w.length > 4) add(w.slice(0,-3) + "y");
+  if (w.endsWith("ied") && w.length > 4) add(w.slice(0,-3) + "y");
+
+  if (w.endsWith("ing") && w.length > 4) {
+    const stem = w.slice(0,-3);
+    const finalE = stem + "e";
+    const likelyFinalE =
+      FINAL_E_VERB_BASES.has(finalE) ||
+      MISSING_FINAL_E_FIXES[stem] ||
+      (!DOUBLE_CONSONANT.test(stem) && /(ac|ag|ak|am|as|at|az|cid|clos|duc|fus|giv|ir|iv|iz|lov|ov|quir|rais|rs|ud|us)$/.test(stem));
+    if (likelyFinalE) add(MISSING_FINAL_E_FIXES[stem] || finalE);
+    if (DOUBLE_CONSONANT.test(stem)) add(stem.slice(0,-1));
+    add(stem);
+    add(finalE);
+  }
+
+  if (w.endsWith("ed") && w.length > 4) {
+    const stem = w.slice(0,-2);
+    if (DOUBLE_CONSONANT.test(stem)) add(stem.slice(0,-1));
+    const finalE = w.slice(0,-1);
+    const likelyFinalE =
+      FINAL_E_VERB_BASES.has(finalE) ||
+      (!DOUBLE_CONSONANT.test(stem) && /(ated|eted|oted|ced|ved|ued|ged|sed|zed|ired|ured)$/.test(w));
+    if (likelyFinalE) add(finalE);
+    add(stem);
+    add(finalE);
+  }
+
+  if (!KEEP_FINAL_S.has(w)) {
+    if (/(ches|shes|sses|xes|zes|oes)$/.test(w) && w.length > 4) add(w.slice(0,-2));
+    if (w.endsWith("s") && !w.endsWith("ss") && !w.endsWith("us") && !w.endsWith("is") && w.length > 3) add(w.slice(0,-1));
+  }
+
+  add(w);
+  return candidates;
+}
+
+const NOUN_CONTEXT_WORDS = new Set(["my","your","his","her","its","our","their","the","these","those","many","several","few","some","all","both"]);
+
+function normalizeWordForLookup(word, vocab={}, cache={}, context={}) {
+  const w = cleanWordToken(word);
+  const prev = cleanWordToken(context.prev);
+  if (w === "lives" || w === "leaves") {
+    const nounKey = w === "lives" ? "life" : "leaf";
+    const verbKey = w === "lives" ? "live" : "leave";
+    const candidates = NOUN_CONTEXT_WORDS.has(prev)
+      ? [nounKey, verbKey, w]
+      : [verbKey, nounKey, w];
+    return candidates.find(k => vocab[k] || cache[k]) || candidates[0];
+  }
+  const candidates = wordFormCandidates(word);
+  return candidates.find(k => vocab[k] || cache[k]) || candidates[0] || "";
+}
+
+function normalizeVocabKey(word) {
+  const raw = String(word || "").trim().replace(/\s+/g, " ");
+  if (!raw) return "";
+  if (raw.includes(" ")) return raw.toLowerCase();
+  return normalizeWordForLookup(raw);
+}
+
+function normalizeVocabData(data={}) {
+  const limit = arr => Array.isArray(arr) ? arr.map(v => String(v).trim()).filter(Boolean).slice(0,4) : [];
+  const meanings = limit(data.meanings || (data.ko ? [data.ko] : []));
+  const out = {
+    ko: data.ko || meanings.join(", "),
+    syn: limit(data.syn),
+    ant: limit(data.ant)
+  };
+  if (data.type) out.type = String(data.type);
+  if (Array.isArray(data.parts)) out.parts = data.parts.map(v => String(v).trim()).filter(Boolean);
+  if (data.note) out.note = String(data.note).trim();
+  return out;
+}
+
+function normalizeVocabPayload(payload={}) {
+  return Object.entries(payload || {}).reduce((acc,[word,data]) => {
+    const key = normalizeVocabKey(word);
+    if (key) acc[key] = normalizeVocabData(data);
+    return acc;
+  }, {});
+}
+
+function normalizeCandidateData(data={}) {
+  const limit = arr => Array.isArray(arr) ? arr.map(v => String(v).trim()).filter(Boolean).slice(0,4) : [];
+  return {
+    meanings: limit(data.meanings || (data.ko ? [data.ko] : [])),
+    syn: limit(data.syn),
+    ant: limit(data.ant)
+  };
+}
+
+function normalizeCandidatePayload(payload={}) {
+  const raw = Array.isArray(payload.words)
+    ? payload.words
+    : Object.entries(payload || {}).map(([word,data]) => ({ word, ...data }));
+  return raw.map(item => {
+    const word = normalizeWordForLookup(item.word);
+    const data = normalizeCandidateData(item);
+    return word ? {
+      word,
+      ...data,
+      selected:{ meanings:[], syn:[], ant:[] }
+    } : null;
+  }).filter(Boolean);
+}
+
+function readWordCache() {
+  try { return JSON.parse(localStorage.getItem(WORD_CACHE_KEY) || "{}"); }
+  catch(e) { return {}; }
+}
+
+function writeWordCache(cache) {
+  try { localStorage.setItem(WORD_CACHE_KEY, JSON.stringify(cache)); }
+  catch(e) {}
+}
+
+function getCachedWord(word) {
+  return readWordCache()[word] || null;
+}
+
+function setCachedWord(word, data) {
+  if (!word) return;
+  const cache = readWordCache();
+  cache[word] = normalizeVocabData(data);
+  writeWordCache(cache);
+}
+
+function getUrlParam(name) {
+  try {
+    const hash = window.location.hash?.replace(/^#/,"") || "";
+    const hashParams = new URLSearchParams(hash);
+    const queryParams = new URLSearchParams(window.location.search || "");
+    return hashParams.get(name) || queryParams.get(name) || "";
+  } catch(e) {
+    return "";
+  }
+}
+
+function isStudentSharedMode() {
+  return getUrlParam("mode") === "student";
+}
+
+function createSupabaseClient() {
+  if (!window.supabase?.createClient) return null;
+  return window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+    auth:{ persistSession:true, autoRefreshToken:true }
+  });
+}
+
+async function callSupabaseFunction(name, body, options={}) {
+  const headers = {
+    "Content-Type":"application/json",
+    "apikey":SUPABASE_PUBLISHABLE_KEY,
+    ...options.headers
+  };
+  if (options.accessToken) headers.Authorization = `Bearer ${options.accessToken}`;
+  if (options.studentToken) headers["x-student-token"] = options.studentToken;
+  const res = await fetch(`${SUPABASE_URL}/functions/v1/${name}`, {
+    method:"POST",
+    headers,
+    body:JSON.stringify(body || {})
+  });
+  const data = await res.json().catch(()=>({}));
+  if (!res.ok || data.error) throw new Error(data.error || `Function ${name} failed`);
+  return data;
+}
+
+async function callTeacherAdmin(action, payload={}) {
+  const client = createSupabaseClient();
+  if (!client) throw new Error("Supabase SDK를 불러오지 못했습니다.");
+  const { data } = await client.auth.getSession();
+  const token = data.session?.access_token;
+  if (!token) throw new Error("TEACHER_LOGIN_REQUIRED");
+  return callSupabaseFunction(TEACHER_ADMIN_FUNCTION, { action, ...payload }, { accessToken:token });
+}
+
+async function callStudentApi(action, payload={}, token="") {
+  return callSupabaseFunction(STUDENT_API_FUNCTION, { action, ...payload }, token ? { studentToken:token } : {});
+}
+
+function readStudentSession() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STUDENT_SESSION_KEY) || "null");
+    if (!saved?.session_token || !saved?.student) return null;
+    if (saved.expires_at && new Date(saved.expires_at).getTime() < Date.now()) return null;
+    return saved;
+  } catch(e) {
+    return null;
+  }
+}
+
+function writeStudentSession(session) {
+  if (!session) localStorage.removeItem(STUDENT_SESSION_KEY);
+  else localStorage.setItem(STUDENT_SESSION_KEY, JSON.stringify(session));
+}
+
+function formatDateInputValue(date=new Date()) {
+  const d = new Date(date.getTime() - date.getTimezoneOffset()*60000);
+  return d.toISOString().slice(0,16);
+}
+
+function toLocalDateKey(value) {
+  const d = value ? new Date(value) : new Date();
+  const local = new Date(d.getTime() - d.getTimezoneOffset()*60000);
+  return local.toISOString().slice(0,10);
+}
+
+function getMonday(date=new Date()) {
+  const d = new Date(date);
+  d.setHours(0,0,0,0);
+  const day = d.getDay();
+  d.setDate(d.getDate() - ((day + 6) % 7));
+  return d;
+}
+
+function addDays(date, days) {
+  const d = new Date(date);
+  d.setDate(d.getDate() + days);
+  return d;
+}
+
+function getWeekDays(base=new Date()) {
+  const monday = getMonday(base);
+  return Array.from({ length:7 }, (_,i)=>addDays(monday,i));
+}
+
+function getMonthDays(base=new Date()) {
+  const d = new Date(base);
+  const first = new Date(d.getFullYear(), d.getMonth(), 1);
+  const last = new Date(d.getFullYear(), d.getMonth()+1, 0);
+  return Array.from({ length:last.getDate() }, (_,i)=>new Date(d.getFullYear(), d.getMonth(), i+1));
+}
+
+function scoreTone(score) {
+  const n = Number(score || 0);
+  if (n >= 90) return { bg:"#d7f0ec", color:"#0f766e", label:"우수" };
+  if (n >= 70) return { bg:"#dbeafe", color:"#2563eb", label:"양호" };
+  return { bg:"#fef3c7", color:"#a16207", label:"보완" };
+}
+
+function resultStatusText(result) {
+  if (!result) return "미완료";
+  return result.is_late || result.status === "late_completed" ? "지각 완료" : "완료";
+}
+
+function formatMinutes(seconds) {
+  const n = Math.max(0, Number(seconds || 0));
+  if (n < 60) return `${n}초`;
+  return `${Math.round(n/60)}분`;
+}
+
+function getClassroomId() {
+  const fromUrl = getUrlParam("classroom");
+  if (fromUrl) {
+    localStorage.setItem(CLASSROOM_STORAGE_KEY, fromUrl);
+    return fromUrl;
+  }
+  return localStorage.getItem(CLASSROOM_STORAGE_KEY) || "default";
+}
+
+function setClassroomId(id) {
+  const clean = String(id || "default").trim() || "default";
+  localStorage.setItem(CLASSROOM_STORAGE_KEY, clean);
+  return clean;
+}
+
+function readSavedUnits() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(UNITS_STORAGE_KEY) || "null");
+    return Array.isArray(saved) && saved.length ? saved : [SAMPLE];
+  } catch(e) {
+    return [SAMPLE];
+  }
+}
+
+function writeSavedUnits(units) {
+  try { localStorage.setItem(UNITS_STORAGE_KEY, JSON.stringify(units)); }
+  catch(e) {}
+}
+
+function normalizeImportedUnits(units) {
+  if (!Array.isArray(units)) throw new Error("INVALID_UNITS");
+  return units.map((u,i)=>({
+    id: String(u.id || Date.now() + "-" + i),
+    title: String(u.title || "제목 없음"),
+    koreanFull: Array.isArray(u.koreanFull) ? u.koreanFull.map(String) : [],
+    englishSentences: Array.isArray(u.englishSentences) ? u.englishSentences.map(String) : [],
+    koreanChunks: Array.isArray(u.koreanChunks) ? u.koreanChunks.map(row => Array.isArray(row) ? row.map(String) : []) : [],
+    vocab: normalizeVocabPayload(u.vocab || {})
+  }));
+}
+
+/* ════════════════════════════════════════
+   AutoTextarea
+   · 최소 minRows ~ 최대 maxRows 자동 높이 확장
+   · 한글 IME 조합 완전 지원 (onCompositionStart/End)
+     - 조합 중 React re-render 간섭 없음
+     - HWP 복붙, 직접 입력 모두 정상 동작
+   · 외부 value 변경(자동배치 등)은 useEffect로 DOM 직접 동기화
+════════════════════════════════════════ */
+/* ════════════════════════════════════════
+   SectionCard — 접기/펼치기 카드 (UnitForm 밖에 정의해야
+   매 입력마다 재생성되지 않아 내부 입력칸 포커스가 유지됨)
+════════════════════════════════════════ */
+function SectionCard({ lbl, ttl, sub, color, isOpen, onToggle, children }) {
+  return (
+    <div style={{ borderRadius:"14px", overflow:"hidden", border:`1px solid ${C.darkBorder}` }}>
+      <div onClick={onToggle} style={{ width:"100%", display:"flex", alignItems:"center", gap:"12px",
+        padding:"12px 16px", background:C.darkCard, cursor:"pointer", textAlign:"left",
+        userSelect:"none", WebkitUserSelect:"none" }}>
+        <span style={{ fontSize:"11px", fontWeight:700, padding:"2px 8px", borderRadius:"999px",
+          background:`${color}22`, color, flexShrink:0 }}>{lbl}</span>
+        <div style={{ flex:1, minWidth:0 }}>
+          <p style={{ fontWeight:600, fontSize:"14px", color:C.darkText, margin:0 }}>{ttl}</p>
+          <p style={{ fontSize:"11px", color:"#5a7090", margin:0 }}>{sub}</p>
+        </div>
+        <Icon name={isOpen?"ChevronUp":"ChevronDown"} size={16} color="#5a7090"/>
+      </div>
+      {isOpen && <div style={{ padding:"14px 16px", background:"#111822" }}>{children}</div>}
+    </div>
+  );
+}
+
+function AutoTextarea({ value, onChange, placeholder, minRows=2, maxRows=5, style={}, className="" }) {
+  const ref         = useRef(null);
+  const composingRef = useRef(false);   // 한글 IME 조합 중 여부
+  // controlled value: 화면에 실제로 보이는 값. 조합 중에는 이 로컬 상태만 갱신.
+  const [local, setLocal] = useState(value);
+
+  // 부모 value 가 외부 요인(자동배치 버튼 등)으로 바뀌면 로컬에 반영.
+  // 단, 사용자가 IME 조합 중일 때는 덮어쓰지 않음(글자 깨짐/커서 점프 방지).
+  useEffect(() => {
+    if (!composingRef.current && value !== local) {
+      setLocal(value);
+    }
+  }, [value]);
+
+  // 높이 자동 조절 — local(보이는 값) 변할 때마다
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = "auto";
+    const cs   = getComputedStyle(el);
+    const lh   = parseFloat(cs.lineHeight) || 22;
+    const padV = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+    const minH = lh * minRows + padV;
+    const maxH = lh * maxRows + padV;
+    el.style.height    = Math.min(Math.max(el.scrollHeight, minH), maxH) + "px";
+    el.style.overflowY = el.scrollHeight > maxH ? "auto" : "hidden";
+  }, [local, minRows, maxRows]);
+
+  const handleChange = (e) => {
+    const v = e.target.value;
+    setLocal(v);                       // 화면은 항상 즉시 갱신 (커서 위치 React가 보존)
+    if (!composingRef.current) {
+      onChange(v);                     // 조합 중이 아니면 부모에도 전달
+    }
+  };
+
+  return (
+    <textarea
+      ref={ref}
+      value={local}                    /* controlled: 커서 위치 React가 자동 관리 */
+      onChange={handleChange}
+      placeholder={placeholder}
+      rows={minRows}
+      className={"w-full rounded-lg px-3 py-2 text-sm outline-none resize-none " + className}
+      style={{ lineHeight:"1.6", ...style }}
+
+      /* ── 한글 IME 조합 처리 ── */
+      onCompositionStart={() => { composingRef.current = true; }}
+      onCompositionEnd={(e) => {
+        composingRef.current = false;
+        const v = e.target.value;
+        setLocal(v);
+        onChange(v);                   /* 조합 완료 시점에 부모로 최종 확정값 전달 */
+      }}
+
+      /* ── 키/클릭 이벤트가 카드 헤더로 전파되지 않도록 차단 ── */
+      onKeyDown={(e) => { e.stopPropagation(); }}
+      onKeyUp={(e)   => { e.stopPropagation(); }}
+      onClick={(e)   => { e.stopPropagation(); }}
+    />
+  );
+}
+
+/* ════════════════════════════════════════
+   공통 버튼
+════════════════════════════════════════ */
+function Btn({ children, onClick, primary, ghost, disabled, style={} }) {
+  let s = { background:C.paper, color:C.ink, border:`1px solid ${C.border}` };
+  if (primary) s = { background:C.teal, color:"#fff", border:"none" };
+  if (ghost)   s = { background:"transparent", color:C.coral, border:`1px solid #f0cfc8` };
+  return (
+    <button onClick={onClick} disabled={disabled}
+      style={{ ...s, ...style, opacity: disabled ? 0.4 : 1, cursor: disabled ? "not-allowed":"pointer",
+               display:"inline-flex", alignItems:"center", gap:"6px",
+               padding:"8px 16px", borderRadius:"12px", fontSize:"14px", fontWeight:600 }}>
+      {children}
+    </button>
+  );
+}
+
+function DkBtn({ children, onClick, primary, disabled }) {
+  let s = { background:C.darkCard, color:C.darkText, border:`1px solid ${C.darkBorder}` };
+  if (primary) s = { background:C.teal, color:"#fff", border:"none" };
+  return (
+    <button onClick={onClick} disabled={disabled}
+      style={{ ...s, opacity:disabled?0.4:1, cursor:disabled?"not-allowed":"pointer",
+               display:"inline-flex", alignItems:"center", gap:"6px",
+               padding:"8px 16px", borderRadius:"12px", fontSize:"14px", fontWeight:600 }}>
+      {children}
+    </button>
+  );
+}
+
+/* ════════════════════════════════════════
+   APP
+════════════════════════════════════════ */
+function App() {
+  const studentOnly = isStudentSharedMode();
+  const [view, setView]     = useState(studentOnly ? "student" : "home");
+  const [units, setUnits]   = useState(()=>readSavedUnits());
+  const [editUnit, setEditUnit] = useState(null);
+  const [selUnit, setSelUnit]   = useState(null);
+  const [apiKey, setApiKey]   = useState(() => localStorage.getItem("gemini_key") || "");
+  const [classroomId, setClassroomState] = useState(()=>getClassroomId());
+  const [syncStatus, setSyncStatus] = useState("Supabase 연결 준비");
+  const [teacherEmail, setTeacherEmail] = useState("");
+  const [studentSession, setStudentSession] = useState(()=>readStudentSession());
+  const [selAssignment, setSelAssignment] = useState(null);
+  const importRef = useRef(null);
+  const supabaseRef = useRef(null);
+  const { speak, speakAll, stop } = useTTS();
+
+  useEffect(() => { writeSavedUnits(units); }, [units]);
+
+  useEffect(() => {
+    const client = createSupabaseClient();
+    supabaseRef.current = client;
+    if (!client) {
+      setSyncStatus("Supabase SDK 로드 실패");
+      return;
+    }
+    let active = true;
+    let channel = null;
+    client.auth.getUser().then(({ data }) => {
+      if (active) setTeacherEmail(data.user?.email || "");
+    });
+    const { data:authListener } = client.auth.onAuthStateChange((_event, session) => {
+      if (active) setTeacherEmail(session?.user?.email || "");
+    });
+
+    const loadRemote = async () => {
+      setSyncStatus(`교실 ${classroomId} 불러오는 중`);
+      const { data, error } = await client
+        .from("quiz_sets")
+        .select("units,updated_at")
+        .eq("classroom_id", classroomId)
+        .maybeSingle();
+      if (!active) return;
+      if (error) {
+        setSyncStatus("Supabase 불러오기 실패");
+        return;
+      }
+      if (data?.units) {
+        const next = normalizeImportedUnits(data.units);
+        setUnits(next);
+        if (selUnit) setSelUnit(prev => prev ? next.find(u=>u.id===prev.id) || null : null);
+      }
+      setSyncStatus(data?.updated_at ? `실시간 연결됨 · ${new Date(data.updated_at).toLocaleTimeString()}` : "실시간 연결됨 · 아직 저장 없음");
+    };
+
+    loadRemote();
+    channel = client
+      .channel(`quiz_sets:${classroomId}`)
+      .on("postgres_changes", {
+        event:"*",
+        schema:"public",
+        table:"quiz_sets",
+        filter:`classroom_id=eq.${classroomId}`
+      }, payload => {
+        if (payload.new?.units) {
+          const next = normalizeImportedUnits(payload.new.units);
+          setUnits(next);
+          setSelUnit(prev => prev ? next.find(u=>u.id===prev.id) || null : null);
+          setSyncStatus(`실시간 반영됨 · ${new Date().toLocaleTimeString()}`);
+        }
+      })
+      .subscribe(status => {
+        if (status === "SUBSCRIBED") setSyncStatus(`실시간 연결됨 · 교실 ${classroomId}`);
+        if (status === "CHANNEL_ERROR") setSyncStatus("실시간 연결 오류");
+      });
+
+    return () => {
+      active = false;
+      if (channel) client.removeChannel(channel);
+      authListener.subscription?.unsubscribe();
+    };
+  }, [classroomId]);
+
+  const saveKey = (k) => {
+    const trimmed = k.trim();
+    setApiKey(trimmed);
+    if (trimmed) localStorage.setItem("gemini_key", trimmed);
+    else localStorage.removeItem("gemini_key");
+  };
+
+  const ensureTeacherUser = async () => {
+    const client = supabaseRef.current || createSupabaseClient();
+    if (!client) throw new Error("Supabase SDK를 불러오지 못했습니다.");
+    supabaseRef.current = client;
+
+    const current = await client.auth.getUser();
+    if (current.data.user) return current.data.user;
+
+    const email = window.prompt("교사 계정 이메일을 입력하세요.");
+    if (!email) return null;
+    const password = window.prompt("교사 계정 비밀번호를 입력하세요. 계정이 없으면 같은 정보로 가입을 시도합니다.");
+    if (!password) return null;
+
+    let { data, error } = await client.auth.signInWithPassword({ email:email.trim(), password });
+    if (error) {
+      const create = window.confirm("로그인에 실패했습니다. 이 이메일로 새 교사 계정을 만들까요?");
+      if (!create) throw error;
+      ({ data, error } = await client.auth.signUp({ email:email.trim(), password }));
+      if (error) throw error;
+      if (!data.session) {
+        alert("가입 확인 메일을 보냈습니다. 이메일 인증 후 다시 저장하세요.");
+        return null;
+      }
+    }
+    setTeacherEmail(data.user?.email || "");
+    return data.user;
+  };
+
+  const signOutTeacher = async () => {
+    const client = supabaseRef.current || createSupabaseClient();
+    if (!client) return;
+    await client.auth.signOut();
+    setTeacherEmail("");
+    setSyncStatus("교사 로그아웃됨");
+  };
+
+  const syncUnitsToSupabase = async (nextUnits) => {
+    setSyncStatus("Supabase 저장 준비");
+    try {
+      const client = supabaseRef.current || createSupabaseClient();
+      if (!client) throw new Error("Supabase SDK를 불러오지 못했습니다.");
+      supabaseRef.current = client;
+      const user = await ensureTeacherUser();
+      if (!user) {
+        setSyncStatus("Supabase 저장 대기 · 교사 로그인 필요");
+        return;
+      }
+      setSyncStatus("Supabase 저장 중");
+      const { error } = await client
+        .from("quiz_sets")
+        .upsert({
+          classroom_id: classroomId,
+          owner_id: user.id,
+          units: nextUnits,
+          updated_at: new Date().toISOString()
+        }, { onConflict:"classroom_id" });
+      if (error) throw error;
+      setSyncStatus(`Supabase 저장됨 · ${new Date().toLocaleTimeString()}`);
+    } catch(e) {
+      setSyncStatus("Supabase 저장 실패");
+      alert("Supabase 저장 실패: " + (e.message || "로그인, 권한, 네트워크 상태를 확인하세요."));
+    }
+  };
+
+  const updateUnits = (updater, shouldSync=true) => {
+    const next = typeof updater === "function" ? updater(units) : updater;
+    setUnits(next);
+    if (shouldSync && !studentOnly) syncUnitsToSupabase(next);
+    return next;
+  };
+
+  const saveUnit = u => {
+    updateUnits(prev => prev.find(x=>x.id===u.id) ? prev.map(x=>x.id===u.id?u:x) : [...prev,u]);
+    setEditUnit(null);
+  };
+
+  const saveGameVocab = (unitId, word, data, replaceWord="") => {
+    if (studentOnly) return false;
+    const key = normalizeVocabKey(word);
+    const replaceKey = normalizeVocabKey(replaceWord);
+    if (!key || !data) return false;
+    const normalized = normalizeVocabData(data);
+    let savedUnit = null;
+    const nextUnits = updateUnits(prev => prev.map(u => {
+      if (u.id !== unitId) return u;
+      const nextVocab = { ...(u.vocab || {}) };
+      if (replaceKey && replaceKey !== key) delete nextVocab[replaceKey];
+      nextVocab[key] = normalized;
+      savedUnit = {
+        ...u,
+        vocab: nextVocab
+      };
+      return savedUnit;
+    }));
+    if (!savedUnit && nextUnits.length) return false;
+    if (selUnit?.id === unitId && savedUnit) setSelUnit(savedUnit);
+    return true;
+  };
+
+  const deleteUnit = id => updateUnits(prev=>prev.filter(x=>x.id!==id));
+
+  const exportUnits = async () => {
+    const payload = {
+      app:"MK-WC 영어 단어 독해 게임",
+      version:1,
+      exportedAt:new Date().toISOString(),
+      units
+    };
+    const json = JSON.stringify(payload,null,2);
+    const blob = new Blob([json], { type:"application/json" });
+    const file = new File([blob], "mk-wc-game-data.json", { type:"application/json" });
+    if (navigator.canShare?.({ files:[file] })) {
+      try {
+        await navigator.share({ title:"MK-WC 게임 데이터", text:"MK-WC 영어 게임 지문 데이터", files:[file] });
+        return;
+      } catch(e) {}
+    }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "mk-wc-game-data.json";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  };
+
+  const configureClassroom = () => {
+    const nextId = window.prompt("교실 ID를 입력하세요. Supabase 저장과 불러오기에 같이 사용됩니다.", classroomId);
+    if (nextId === null) return;
+    const cleanId = setClassroomId(nextId);
+    setClassroomState(cleanId);
+  };
+
+  const importUnits = e => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(reader.result);
+        const nextUnits = normalizeImportedUnits(parsed.units || parsed);
+        if (!nextUnits.length) throw new Error("EMPTY");
+        const mode = window.confirm("가져온 지문으로 현재 목록을 교체할까요?\n확인: 교체 / 취소: 기존 목록 뒤에 추가");
+        const merged = mode ? nextUnits : [...units, ...nextUnits];
+        updateUnits(merged);
+        setEditUnit(null);
+        setSelUnit(null);
+        alert("지문 데이터를 가져왔습니다.");
+      } catch(err) {
+        alert("가져오기 실패: 올바른 MK-WC JSON 파일인지 확인하세요.");
+      } finally {
+        e.target.value = "";
+      }
+    };
+    reader.readAsText(file);
+  };
+
+  if (view==="home") return <HomeScreen onTeacher={()=>setView("teacher")} onStudent={()=>setView("student")} />;
+  if (view==="teacher") return (
+    <>
+    <input ref={importRef} className="hidden-file-input" type="file" accept="application/json,.json" onChange={importUnits}/>
+    <TeacherMode units={units} editUnit={editUnit}
+      onEdit={u=>setEditUnit(u)}
+      onNew={()=>setEditUnit({id:Date.now().toString(),title:"",koreanFull:[],englishSentences:[],koreanChunks:[],vocab:{}})}
+      onSave={saveUnit} onDelete={deleteUnit} onCancelEdit={()=>setEditUnit(null)}
+      onExport={exportUnits} onImport={()=>importRef.current?.click()}
+      classroomId={classroomId} syncStatus={syncStatus} onConfigureClassroom={configureClassroom}
+      teacherEmail={teacherEmail} onTeacherLogin={ensureTeacherUser} onTeacherLogout={signOutTeacher}
+      onHome={()=>{stop();setView("home");}} apiKey={apiKey} onChangeKey={saveKey} />
+    </>
+  );
+  if (view==="student") return (
+    <StudentMode units={units} selected={selUnit}
+      selectedAssignment={selAssignment}
+      studentSession={studentSession}
+      onStudentSession={s=>{ setStudentSession(s); writeStudentSession(s); }}
+      onSelect={(u,a=null)=>{ setSelUnit(u); setSelAssignment(a); }} onBack={()=>{setSelUnit(null);setSelAssignment(null);}}
+      onHome={()=>{stop();setSelUnit(null);setSelAssignment(null);setView(studentOnly ? "student" : "home");}} speak={speak} speakAll={speakAll} stop={stop}
+      apiKey={apiKey} onChangeKey={saveKey} syncStatus={syncStatus} classroomId={classroomId}
+      allowAiLookup={!studentOnly} canSaveVocab={!studentOnly} onSaveVocab={saveGameVocab} />
+  );
+}
+
+/* ════════════════════════════════════════ HOME ════════════════════════════════════════ */
+function HomeScreen({ onTeacher, onStudent }) {
+  return (
+    <div style={{ minHeight:"100vh", display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center",
+                  padding:"24px", background:`linear-gradient(135deg,${C.dark} 0%,#0f2133 100%)` }}>
+      <div style={{ textAlign:"center", marginBottom:"32px" }}>
+        <p style={{ fontSize:"11px", letterSpacing:"0.25em", color:C.teal, textTransform:"uppercase", marginBottom:"8px" }}>English Learning Game</p>
+        <h1 style={{ fontSize:"28px", fontWeight:700, color:C.darkText, margin:0 }}>영어 단어 · 독해 게임</h1>
+        <p style={{ fontSize:"13px", color:"#5a7090", marginTop:"6px" }}>교사가 만들고, 학생이 플레이하는 학습 플랫폼</p>
+      </div>
+      <div style={{ display:"flex", gap:"16px", flexWrap:"wrap", justifyContent:"center", width:"100%", maxWidth:"400px" }}>
+        {[
+          { label:"교사 모드", sub:"지문 등록 · 단어 관리", icon:"UserCog", bg:"#1e3a2e", ic:C.teal, fn:onTeacher },
+          { label:"학생 모드", sub:"게임 · 단어 · 독해",   icon:"GraduationCap", bg:"#3a1e1e", ic:C.coral, fn:onStudent },
+        ].map(m => (
+          <button key={m.label} onClick={m.fn}
+            style={{ flex:"1 1 140px", display:"flex", flexDirection:"column", alignItems:"center", gap:"12px",
+                     padding:"24px 16px", borderRadius:"16px", cursor:"pointer",
+                     background:C.darkCard, border:`1px solid ${C.darkBorder}` }}>
+            <div style={{ padding:"12px", borderRadius:"12px", background:m.bg }}>
+              <Icon name={m.icon} size={28} color={m.ic} />
+            </div>
+            <span style={{ fontWeight:700, color:C.darkText, fontSize:"15px" }}>{m.label}</span>
+            <span style={{ fontSize:"12px", color:"#5a7090", textAlign:"center" }}>{m.sub}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ════════════════════════════════════════ 교사 모드 ════════════════════════════════════════ */
+function TeacherMode({ units, editUnit, onEdit, onNew, onSave, onDelete, onCancelEdit, onHome, onExport, onImport, classroomId, syncStatus, onConfigureClassroom, teacherEmail, onTeacherLogin, onTeacherLogout, apiKey, onChangeKey }) {
+  const [tab, setTab] = useState("units");
+  const tabs = [
+    ["units","지문 관리","BookOpen"],
+    ["students","학생 관리","GraduationCap"],
+    ["assignments","과제 관리","ListOrdered"],
+    ["performance","성과 관리","Sparkles"],
+  ];
+  return (
+    <div style={{ minHeight:"100vh", background:C.dark, color:C.darkText }}>
+      {/* 상단바 */}
+      <div style={{ position:"sticky", top:0, zIndex:10, display:"flex", alignItems:"center",
+                    justifyContent:"space-between", gap:"8px", padding:"10px 16px",
+                    background:C.darkCard, borderBottom:`1px solid ${C.darkBorder}` }}>
+        <div style={{ display:"flex", alignItems:"center", gap:"8px", flexWrap:"wrap", minWidth:0 }}>
+          <button onClick={onHome} style={{ background:"none", border:"none", cursor:"pointer", padding:"4px" }}>
+            <Icon name="Home" size={18} color={C.teal}/>
+          </button>
+          <span style={{ fontSize:"13px", fontWeight:600, color:C.teal }}>교사 모드</span>
+          <span style={{ fontSize:"11px", padding:"2px 8px", borderRadius:"999px", background:"#1e3a2e", color:C.teal }}>{units.length}개 지문</span>
+          <span style={{ fontSize:"11px", padding:"2px 8px", borderRadius:"999px", background:"#162033", color:"#8aa0bd" }}>교실 {classroomId}</span>
+          <span style={{ fontSize:"11px", padding:"2px 8px", borderRadius:"999px", background:"#162033", color:"#8aa0bd" }}>
+            {teacherEmail ? teacherEmail : "교사 미로그인"}
+          </span>
+          <button onClick={()=>askForGeminiKey(apiKey,onChangeKey)}
+            style={{ fontSize:"11px", padding:"2px 8px", borderRadius:"999px", background:"#2e3a4e",
+                     color:"#5a7090", border:"none", cursor:"pointer" }}>Gemini Key 설정</button>
+          <button onClick={onConfigureClassroom}
+            style={{ fontSize:"11px", padding:"2px 8px", borderRadius:"999px", background:"#2e3a4e",
+                     color:"#5a7090", border:"none", cursor:"pointer" }}>교실 설정</button>
+          <button onClick={teacherEmail ? onTeacherLogout : onTeacherLogin}
+            style={{ fontSize:"11px", padding:"2px 8px", borderRadius:"999px", background:"#2e3a4e",
+                     color:"#5a7090", border:"none", cursor:"pointer" }}>{teacherEmail ? "로그아웃" : "교사 로그인"}</button>
+        </div>
+        {!editUnit && (
+          <div style={{ display:"flex", gap:"8px", flexWrap:"wrap", justifyContent:"flex-end" }}>
+          <button onClick={onImport}
+            style={{ display:"inline-flex", alignItems:"center", gap:"6px", padding:"6px 12px",
+                     borderRadius:"10px", background:C.dark, color:"#5a7090",
+                     border:`1px solid ${C.darkBorder}`, cursor:"pointer", fontSize:"13px", fontWeight:600 }}>
+            가져오기
+          </button>
+          <button onClick={onExport}
+            style={{ display:"inline-flex", alignItems:"center", gap:"6px", padding:"6px 12px",
+                     borderRadius:"10px", background:C.dark, color:"#5a7090",
+                     border:`1px solid ${C.darkBorder}`, cursor:"pointer", fontSize:"13px", fontWeight:600 }}>
+            내보내기
+          </button>
+          <button onClick={onNew}
+            style={{ display:"inline-flex", alignItems:"center", gap:"6px", padding:"6px 14px",
+                     borderRadius:"10px", background:C.teal, color:"#fff", border:"none", cursor:"pointer", fontSize:"13px", fontWeight:600 }}>
+            <Icon name="Plus" size={14} color="#fff"/>새 지문 등록
+          </button>
+          </div>
+        )}
+      </div>
+
+      <div style={{ maxWidth:"720px", margin:"0 auto", padding:"16px" }}>
+        <div style={{ marginBottom:"12px", padding:"8px 12px", borderRadius:"10px",
+                      background:"#111822", border:`1px solid ${C.darkBorder}`,
+                      color:"#8aa0bd", fontSize:"12px" }}>
+          {syncStatus}
+        </div>
+        {!editUnit && (
+          <div style={{ display:"grid", gridTemplateColumns:"repeat(4, minmax(0, 1fr))", gap:"8px", marginBottom:"12px" }}>
+            {tabs.map(([id,label,icon])=>(
+              <button key={id} onClick={()=>setTab(id)}
+                style={{ display:"inline-flex", alignItems:"center", justifyContent:"center", gap:"6px",
+                  minHeight:"42px", borderRadius:"10px", border:`1px solid ${tab===id?C.teal:C.darkBorder}`,
+                  background:tab===id?"#12332f":C.darkCard, color:tab===id?C.teal:C.darkText,
+                  cursor:"pointer", fontSize:"12px", fontWeight:700 }}>
+                <Icon name={icon} size={14} color={tab===id?C.teal:C.darkText}/>{label}
+              </button>
+            ))}
+          </div>
+        )}
+        {editUnit
+          ? <UnitForm unit={editUnit} onSave={onSave} onCancel={onCancelEdit} apiKey={apiKey} onChangeKey={onChangeKey}/>
+          : tab==="units"
+            ? <UnitList units={units} onEdit={onEdit} onDelete={onDelete} onNew={onNew}/>
+            : <TeacherClassroomTools tab={tab} units={units} classroomId={classroomId} teacherEmail={teacherEmail} onTeacherLogin={onTeacherLogin}/>}
+      </div>
+    </div>
+  );
+}
+
+/* ─── 지문 목록 ─── */
+function UnitList({ units, onEdit, onDelete, onNew }) {
+  if (!units.length) return (
+    <div style={{ textAlign:"center", padding:"64px 0" }}>
+      <Icon name="BookOpen" size={40} color="#2e3a4e"/>
+      <p style={{ color:"#5a7090", marginTop:"12px" }}>등록된 지문이 없습니다.</p>
+      <button onClick={onNew} style={{ marginTop:"16px", padding:"8px 20px", borderRadius:"10px",
+        background:C.teal, color:"#fff", border:"none", cursor:"pointer", fontSize:"13px", fontWeight:600 }}>
+        첫 지문 등록하기
+      </button>
+    </div>
+  );
+  return (
+    <div style={{ display:"flex", flexDirection:"column", gap:"12px" }}>
+      {units.map(u => (
+        <div key={u.id} style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:"12px",
+             borderRadius:"14px", padding:"14px 16px", background:C.darkCard, border:`1px solid ${C.darkBorder}` }}>
+          <div style={{ minWidth:0 }}>
+            <p style={{ fontWeight:600, fontSize:"15px", whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>{u.title||"(제목 없음)"}</p>
+            <p style={{ fontSize:"12px", color:"#5a7090", marginTop:"2px" }}>{u.englishSentences.length}문장 · 단어 {Object.keys(u.vocab).length}개</p>
+          </div>
+          <div style={{ display:"flex", gap:"8px", flexShrink:0 }}>
+            <button onClick={()=>onEdit(u)} style={{ background:"none", border:"none", cursor:"pointer", padding:"6px", borderRadius:"8px" }}>
+              <Icon name="Pencil" size={16} color={C.gold}/>
+            </button>
+            <button onClick={()=>{ if(window.confirm("삭제하시겠습니까?")) onDelete(u.id); }}
+              style={{ background:"none", border:"none", cursor:"pointer", padding:"6px", borderRadius:"8px" }}>
+              <Icon name="Trash2" size={16} color={C.coral}/>
+            </button>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function TeacherClassroomTools({ tab, units, classroomId, teacherEmail, onTeacherLogin }) {
+  const [data, setData] = useState({ students:[], assignments:[], targets:[], results:[] });
+  const [loading, setLoading] = useState(false);
+  const [msg, setMsg] = useState("");
+  const [selectedStudentId, setSelectedStudentId] = useState("");
+
+  const refresh = async () => {
+    setLoading(true);
+    try {
+      if (!teacherEmail) await onTeacherLogin();
+      const next = await callTeacherAdmin("overview", { classroom_id:classroomId });
+      setData(next);
+      setMsg(`관리 데이터 동기화됨 · ${new Date().toLocaleTimeString()}`);
+      if (!selectedStudentId && next.students?.[0]) setSelectedStudentId(next.students[0].id);
+    } catch(e) {
+      setMsg(e.message === "TEACHER_LOGIN_REQUIRED"
+        ? "교사 로그인 후 사용할 수 있습니다."
+        : `관리 기능 연결 실패: ${e.message}`);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => { refresh(); }, [classroomId, tab]);
+  useEffect(() => {
+    const client = createSupabaseClient();
+    if (!client) return;
+    const channel = client
+      .channel(`assignment-results:${classroomId}`)
+      .on("postgres_changes", { event:"*", schema:"public", table:"assignment_results", filter:`classroom_id=eq.${classroomId}` }, () => refresh())
+      .subscribe();
+    return () => { client.removeChannel(channel); };
+  }, [classroomId]);
+
+  const run = async (fn, doneMsg) => {
+    setLoading(true);
+    try {
+      if (!teacherEmail) await onTeacherLogin();
+      const res = await fn();
+      setMsg(doneMsg || "처리 완료");
+      await refresh();
+      return res;
+    } catch(e) {
+      setMsg(`처리 실패: ${e.message}`);
+      alert(`처리 실패: ${e.message}`);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div style={{ display:"flex", flexDirection:"column", gap:"12px" }}>
+      <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:"8px",
+        padding:"10px 12px", borderRadius:"12px", background:"#111822", border:`1px solid ${C.darkBorder}` }}>
+        <span style={{ color:"#8aa0bd", fontSize:"12px" }}>{loading ? "불러오는 중..." : msg || "학생/과제/성과 관리 준비"}</span>
+        <button onClick={refresh} style={{ padding:"6px 10px", borderRadius:"8px", border:`1px solid ${C.darkBorder}`,
+          background:C.darkCard, color:C.darkText, cursor:"pointer", fontSize:"12px", fontWeight:700 }}>새로고침</button>
+      </div>
+      {tab==="students" && <TeacherStudentsPanel data={data} classroomId={classroomId} run={run}/>}
+      {tab==="assignments" && <TeacherAssignmentsPanel data={data} units={units} classroomId={classroomId} run={run}/>}
+      {tab==="performance" && <TeacherPerformancePanel data={data} selectedStudentId={selectedStudentId} onSelectStudent={setSelectedStudentId}/>}
+    </div>
+  );
+}
+
+function TeacherStudentsPanel({ data, classroomId, run }) {
+  const students = data.students || [];
+  const createStudent = () => {
+    const name = window.prompt("학생 이름을 입력하세요. 비워두면 아이디와 같은 이름으로 생성됩니다.", "");
+    if (name === null) return;
+    run(async () => {
+      const res = await callTeacherAdmin("createStudent", { classroom_id:classroomId, display_name:name });
+      alert(`${res.student.student_code} 생성 완료\nPIN: ${res.pin}`);
+      return res;
+    }, "학생 생성 완료");
+  };
+  const resetPin = student => run(async () => {
+    const res = await callTeacherAdmin("resetPin", { classroom_id:classroomId, student_id:student.id });
+    alert(`${student.student_code} 새 PIN: ${res.pin}`);
+    return res;
+  }, "PIN 초기화 완료");
+  const setActive = student => run(
+    () => callTeacherAdmin("setStudentActive", { classroom_id:classroomId, student_id:student.id, active:!student.active }),
+    "학생 상태 변경 완료"
+  );
+
+  return (
+    <div style={{ background:C.darkCard, border:`1px solid ${C.darkBorder}`, borderRadius:"14px", padding:"14px" }}>
+      <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", gap:"10px", marginBottom:"12px" }}>
+        <div>
+          <h3 style={{ fontSize:"16px", margin:"0 0 4px" }}>학생 관리</h3>
+          <p style={{ fontSize:"12px", color:"#8aa0bd", margin:0 }}>아이디는 s001부터 자동 생성되고 PIN은 4자리로 발급됩니다.</p>
+        </div>
+        <button onClick={createStudent} style={{ display:"inline-flex", alignItems:"center", gap:"6px", padding:"8px 12px",
+          borderRadius:"10px", background:C.teal, color:"#fff", border:"none", cursor:"pointer", fontSize:"13px", fontWeight:700 }}>
+          <Icon name="Plus" size={14} color="#fff"/>학생 추가
+        </button>
+      </div>
+      {!students.length ? <p style={{ color:"#8aa0bd", fontSize:"13px" }}>아직 학생이 없습니다.</p> : (
+        <div style={{ display:"flex", flexDirection:"column", gap:"8px" }}>
+          {students.map(s=>(
+            <div key={s.id} style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:"10px",
+              padding:"10px 12px", borderRadius:"10px", background:"#111822", border:`1px solid ${C.darkBorder}` }}>
+              <div>
+                <p style={{ margin:0, fontWeight:700, color:C.darkText }}>{s.student_code} · {s.display_name || "이름 없음"}</p>
+                <p style={{ margin:"2px 0 0", fontSize:"11px", color:s.active?C.teal:"#8aa0bd" }}>{s.active ? "활성" : "비활성"}</p>
+              </div>
+              <div style={{ display:"flex", gap:"6px", flexWrap:"wrap", justifyContent:"flex-end" }}>
+                <button onClick={()=>resetPin(s)} style={darkMiniBtn()}>PIN 초기화</button>
+                <button onClick={()=>setActive(s)} style={darkMiniBtn()}>{s.active ? "비활성화" : "활성화"}</button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function TeacherAssignmentsPanel({ data, units, classroomId, run }) {
+  const [unitId, setUnitId] = useState(units[0]?.id || "");
+  const [title, setTitle] = useState(units[0]?.title || "");
+  const [startAt, setStartAt] = useState(formatDateInputValue(new Date()));
+  const [dueAt, setDueAt] = useState(formatDateInputValue(addDays(new Date(), 7)));
+  const assignments = data.assignments || [];
+
+  useEffect(() => {
+    const u = units.find(x=>x.id===unitId);
+    if (u && !title) setTitle(u.title);
+  }, [unitId]);
+
+  const createAssignment = () => {
+    if (!unitId) { alert("과제로 낼 지문을 선택하세요."); return; }
+    const unit = units.find(u=>u.id===unitId);
+    run(() => callTeacherAdmin("createAssignment", {
+      classroom_id:classroomId,
+      unit_id:unitId,
+      title:title.trim() || unit?.title || "과제",
+      start_at:startAt ? new Date(startAt).toISOString() : null,
+      due_at:dueAt ? new Date(dueAt).toISOString() : null,
+      student_ids:[]
+    }), "과제 생성 완료");
+  };
+
+  const setAssignmentActive = a => run(
+    () => callTeacherAdmin("setAssignmentActive", { classroom_id:classroomId, assignment_id:a.id, active:!a.active }),
+    "과제 상태 변경 완료"
+  );
+
+  return (
+    <div style={{ display:"flex", flexDirection:"column", gap:"12px" }}>
+      <div style={{ background:C.darkCard, border:`1px solid ${C.darkBorder}`, borderRadius:"14px", padding:"14px" }}>
+        <h3 style={{ fontSize:"16px", margin:"0 0 12px" }}>과제 만들기</h3>
+        <div style={{ display:"grid", gap:"10px" }}>
+          <select value={unitId} onChange={e=>{ setUnitId(e.target.value); const u=units.find(x=>x.id===e.target.value); setTitle(u?.title || ""); }}
+            style={darkInputStyle()}>
+            {units.map(u=><option key={u.id} value={u.id}>{u.title || "(제목 없음)"}</option>)}
+          </select>
+          <input value={title} onChange={e=>setTitle(e.target.value)} placeholder="과제명" style={darkInputStyle()}/>
+          <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"8px" }}>
+            <label style={darkLabelStyle()}>시작 날짜/시간<input type="datetime-local" value={startAt} onChange={e=>setStartAt(e.target.value)} style={darkInputStyle({ marginTop:"4px" })}/></label>
+            <label style={darkLabelStyle()}>마감 날짜/시간<input type="datetime-local" value={dueAt} onChange={e=>setDueAt(e.target.value)} style={darkInputStyle({ marginTop:"4px" })}/></label>
+          </div>
+          <button onClick={createAssignment} style={{ padding:"10px 14px", borderRadius:"10px", background:C.teal,
+            color:"#fff", border:"none", cursor:"pointer", fontWeight:700 }}>반 전체 과제로 등록</button>
+        </div>
+      </div>
+      <div style={{ background:C.darkCard, border:`1px solid ${C.darkBorder}`, borderRadius:"14px", padding:"14px" }}>
+        <h3 style={{ fontSize:"16px", margin:"0 0 12px" }}>과제 목록</h3>
+        {!assignments.length ? <p style={{ color:"#8aa0bd", fontSize:"13px" }}>아직 과제가 없습니다.</p> : (
+          <div style={{ display:"flex", flexDirection:"column", gap:"8px" }}>
+            {assignments.map(a=>(
+              <div key={a.id} style={{ display:"flex", justifyContent:"space-between", gap:"10px",
+                padding:"10px 12px", borderRadius:"10px", background:"#111822", border:`1px solid ${C.darkBorder}` }}>
+                <div>
+                  <p style={{ margin:0, fontWeight:700 }}>{a.title}</p>
+                  <p style={{ margin:"4px 0 0", fontSize:"11px", color:"#8aa0bd" }}>
+                    시작 {a.start_at ? new Date(a.start_at).toLocaleString() : "없음"} · 마감 {a.due_at ? new Date(a.due_at).toLocaleString() : "없음"}
+                  </p>
+                </div>
+                <button onClick={()=>setAssignmentActive(a)} style={darkMiniBtn()}>{a.active ? "숨김" : "공개"}</button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function TeacherPerformancePanel({ data, selectedStudentId, onSelectStudent }) {
+  const [mode, setMode] = useState("class");
+  const students = data.students || [];
+  const assignments = data.assignments || [];
+  const results = data.results || [];
+  const selected = students.find(s=>s.id===selectedStudentId) || students[0] || null;
+
+  return (
+    <div style={{ display:"flex", flexDirection:"column", gap:"12px" }}>
+      <div style={{ display:"flex", gap:"8px" }}>
+        <button onClick={()=>setMode("class")} style={modeBtn(mode==="class")}>반 전체 보기</button>
+        <button onClick={()=>setMode("student")} style={modeBtn(mode==="student")}>학생 1명 캘린더</button>
+      </div>
+      {mode==="class" ? (
+        <ClassWeekCalendar students={students} assignments={assignments} results={results}/>
+      ) : (
+        <div style={{ display:"flex", flexDirection:"column", gap:"12px" }}>
+          <select value={selected?.id || ""} onChange={e=>onSelectStudent(e.target.value)} style={darkInputStyle()}>
+            {students.map(s=><option key={s.id} value={s.id}>{s.student_code} · {s.display_name || "이름 없음"}</option>)}
+          </select>
+          {selected ? <StudentPerformanceCalendars student={selected} assignments={assignments} results={results.filter(r=>r.student_id===selected.id)}/> : <p style={{ color:"#8aa0bd" }}>학생을 먼저 추가하세요.</p>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ClassWeekCalendar({ students, assignments, results }) {
+  const [base, setBase] = useState(new Date());
+  const days = getWeekDays(base);
+  const resultByStudent = Object.fromEntries(results.map(r=>[`${r.student_id}:${r.assignment_id}`, r]));
+  return (
+    <div style={{ background:C.darkCard, border:`1px solid ${C.darkBorder}`, borderRadius:"14px", padding:"14px" }}>
+      <CalendarHeader title="반 전체 주간 수행" base={base} onPrev={()=>setBase(addDays(base,-7))} onNext={()=>setBase(addDays(base,7))}/>
+      <div style={{ display:"grid", gridTemplateColumns:"repeat(7, minmax(0, 1fr))", gap:"8px" }}>
+        {days.map(day=>{
+          const key = toLocalDateKey(day);
+          const dueAssignments = assignments.filter(a => a.due_at && toLocalDateKey(a.due_at) === key);
+          const dayResults = results.filter(r => toLocalDateKey(r.last_completed_at) === key);
+          return (
+            <div key={key} style={calendarCellStyle()}>
+              <p style={{ margin:"0 0 8px", fontSize:"12px", fontWeight:800 }}>{["월","화","수","목","금","토","일"][days.indexOf(day)]} {day.getDate()}</p>
+              <p style={{ margin:"0 0 6px", fontSize:"11px", color:"#8aa0bd" }}>완료 {dayResults.length}건 · 마감 {dueAssignments.length}개</p>
+              {dayResults.slice(0,5).map(r=>{
+                const s = students.find(x=>x.id===r.student_id);
+                return <ResultBadge key={`${r.student_id}-${r.assignment_id}`} result={r} prefix={s?.student_code || "학생"}/>;
+              })}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function StudentPerformanceCalendars({ student, assignments, results }) {
+  const [weekBase, setWeekBase] = useState(new Date());
+  const [monthBase, setMonthBase] = useState(new Date());
+  const resultsByDate = results.reduce((acc,r)=>{
+    const key = toLocalDateKey(r.last_completed_at);
+    (acc[key] ||= []).push(r);
+    return acc;
+  }, {});
+  return (
+    <>
+      <div style={{ background:C.darkCard, border:`1px solid ${C.darkBorder}`, borderRadius:"14px", padding:"14px" }}>
+        <CalendarHeader title={`${student.student_code} 주간 캘린더`} base={weekBase} onPrev={()=>setWeekBase(addDays(weekBase,-7))} onNext={()=>setWeekBase(addDays(weekBase,7))}/>
+        <div style={{ display:"grid", gridTemplateColumns:"repeat(7, minmax(0, 1fr))", gap:"8px" }}>
+          {getWeekDays(weekBase).map((day,i)=>{
+            const key = toLocalDateKey(day);
+            const rows = resultsByDate[key] || [];
+            return (
+              <div key={key} style={calendarCellStyle()}>
+                <p style={{ margin:"0 0 8px", fontSize:"12px", fontWeight:800 }}>{["월","화","수","목","금","토","일"][i]} {day.getDate()}</p>
+                <p style={{ margin:"0 0 6px", fontSize:"11px", color:"#8aa0bd" }}>{rows.length}개 지문 완료</p>
+                {rows.map(r=><ResultBadge key={r.assignment_id} result={r}/>)}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+      <div style={{ background:C.darkCard, border:`1px solid ${C.darkBorder}`, borderRadius:"14px", padding:"14px" }}>
+        <CalendarHeader title={`${monthBase.getFullYear()}년 ${monthBase.getMonth()+1}월 성과 달력`} base={monthBase} onPrev={()=>setMonthBase(new Date(monthBase.getFullYear(), monthBase.getMonth()-1, 1))} onNext={()=>setMonthBase(new Date(monthBase.getFullYear(), monthBase.getMonth()+1, 1))}/>
+        <div style={{ display:"grid", gridTemplateColumns:"repeat(7, minmax(0, 1fr))", gap:"8px" }}>
+          {getMonthDays(monthBase).map(day=>{
+            const key = toLocalDateKey(day);
+            const rows = resultsByDate[key] || [];
+            return (
+              <div key={key} style={calendarCellStyle({ minHeight:"88px" })}>
+                <p style={{ margin:"0 0 6px", fontSize:"12px", fontWeight:800 }}>{day.getDate()}</p>
+                {rows.slice(0,3).map(r=><ResultBadge key={r.assignment_id} result={r} compact/>)}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </>
+  );
+}
+
+function ResultBadge({ result, prefix="", compact=false }) {
+  const tone = scoreTone(result.score);
+  const label = compact ? `${shortTitle(result.title)} ${result.is_late ? "지각" : "완료"}` : `${prefix ? prefix + " · " : ""}${shortTitle(result.title)} · ${formatMinutes(result.duration_seconds)} · ${result.score}%`;
+  return (
+    <div title={`${result.title} · ${resultStatusText(result)} · 성공률 ${result.score}%`}
+      style={{ marginBottom:"5px", padding:"5px 6px", borderRadius:"8px", background:tone.bg, color:tone.color,
+        fontSize:compact?"10px":"11px", fontWeight:800, lineHeight:1.35, overflow:"hidden", textOverflow:"ellipsis" }}>
+      {label}
+    </div>
+  );
+}
+
+function CalendarHeader({ title, base, onPrev, onNext }) {
+  return (
+    <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:"8px", marginBottom:"12px" }}>
+      <h3 style={{ fontSize:"16px", margin:0 }}>{title}</h3>
+      <div style={{ display:"flex", gap:"6px" }}>
+        <button onClick={onPrev} style={darkMiniBtn()}>이전</button>
+        <button onClick={()=>{}} disabled style={{ ...darkMiniBtn(), opacity:0.8 }}>{base.getFullYear()}.{base.getMonth()+1}</button>
+        <button onClick={onNext} style={darkMiniBtn()}>다음</button>
+      </div>
+    </div>
+  );
+}
+
+function shortTitle(title) {
+  return String(title || "과제").replace(/년\s*/g,"").replace(/지문/g,"").trim().slice(0,14);
+}
+
+function darkMiniBtn() {
+  return { padding:"6px 9px", borderRadius:"8px", background:"#182233", color:C.darkText,
+    border:`1px solid ${C.darkBorder}`, cursor:"pointer", fontSize:"12px", fontWeight:700 };
+}
+
+function darkInputStyle(extra={}) {
+  return { width:"100%", padding:"10px 12px", borderRadius:"10px", border:`1px solid ${C.darkBorder}`,
+    background:"#111822", color:C.darkText, outline:"none", ...extra };
+}
+
+function darkLabelStyle() {
+  return { display:"block", fontSize:"12px", fontWeight:700, color:"#8aa0bd" };
+}
+
+function modeBtn(active) {
+  return { flex:1, padding:"10px 12px", borderRadius:"10px", border:`1px solid ${active?C.teal:C.darkBorder}`,
+    background:active?"#12332f":C.darkCard, color:active?C.teal:C.darkText, cursor:"pointer", fontWeight:800 };
+}
+
+function calendarCellStyle(extra={}) {
+  return { minHeight:"110px", padding:"8px", borderRadius:"10px", background:"#111822",
+    border:`1px solid ${C.darkBorder}`, overflow:"hidden", ...extra };
+}
+
+/* ════════════════════════════════════════
+   UnitForm – 4칸 폼
+════════════════════════════════════════ */
+function UnitForm({ unit, onSave, onCancel, apiKey, onChangeKey }) {
+  const [title,      setTitle]      = useState(unit.title);
+  const [koreanRaw,  setKoreanRaw]  = useState(unit.koreanFull.join("\n"));
+  const [englishFull,setEnglishFull]= useState(unit.englishSentences.join(" "));
+  const [sentences,  setSentences]  = useState(
+    unit.englishSentences.map((s,i)=>({ en:s, chunks:(unit.koreanChunks[i]||[]).join(" / ") }))
+  );
+  const [vocab,      setVocab]      = useState(unit.vocab);
+  const [aiCandidates,setAiCandidates] = useState([]);
+  const [aiLoading,  setAiLoading]  = useState(false);
+  const [aiError,    setAiError]    = useState("");
+  const [autoMsg,    setAutoMsg]    = useState("");   // 자동배치 완료 메시지
+  const [openSec,    setOpenSec]    = useState({ s1:true, s2:true, s3:true, sv:false });
+  const toggle = k => setOpenSec(p=>({...p,[k]:!p[k]}));
+
+  /* 칸1+2 → 칸3+4 자동 배치
+     · 영어: 마침표/물음표/느낌표 기준으로 문장 분리
+     · 한글: 줄바꿈 기준으로 문장 분리
+     · 인덱스 순서대로 1:1 매칭
+     · 매칭된 한글 문장을 끊어읽기 칸의 초기값으로 설정 (슬래시는 교사가 직접 추가) */
+const autoSplit = () => {
+    const enTrimmed = englishFull.trim();
+    const koTrimmed = koreanRaw.trim();
+    if (!enTrimmed) { alert("칸2에 영어 지문을 먼저 입력하세요."); return; }
+    if (!koTrimmed) { alert("칸1에 한글 해석을 먼저 입력하세요."); return; }
+
+    // ── 영어 문장 분리: 마침표/물음표/느낌표 기준 ──
+    const enSents = (enTrimmed.match(/[^.!?]+[.!?]+["'"\u201d]?/g) || [enTrimmed])
+      .map(s => s.trim()).filter(Boolean);
+
+    // ── 한글 문장 분리: 줄바꿈 우선 → 부족하면 마침표 기준으로 재분리 ──
+    const koByLine = koTrimmed.split("\n").map(s => s.trim()).filter(Boolean);
+    const koByPeriod = (koTrimmed.match(/[^.!?。]+[.!?。]+/g) || [koTrimmed])
+      .map(s => s.trim()).filter(Boolean);
+
+    // 줄바꿈 분리 결과가 영어 문장 수에 더 가까우면 줄바꿈, 아니면 마침표 기준 사용
+    const diffLine   = Math.abs(koByLine.length   - enSents.length);
+    const diffPeriod = Math.abs(koByPeriod.length - enSents.length);
+    const koSents = (koByLine.length >= 2 && diffLine <= diffPeriod)
+      ? koByLine
+      : koByPeriod;
+
+    // ── 1:1 매칭 ──
+    const paired = enSents.map((en, i) => ({
+      en,
+      chunks: i < koSents.length ? koSents[i] : "",
+    }));
+
+    setSentences(paired);
+
+    const koMatched = Math.min(koSents.length, enSents.length);
+    const splitMethod = (koByLine.length >= 2 && diffLine <= diffPeriod) ? "줄바꿈" : "마침표";
+    setAutoMsg(
+      "✅ 영어 " + enSents.length + "문장 + 한글 " + koMatched + "문장 배치 완료 (" + splitMethod + " 기준)"
+    );
+    setTimeout(() => setAutoMsg(""), 4000);
+    setOpenSec(p => ({ ...p, s3: true }));
+  };
+
+  /* AI 추천 */
+  const aiRecommend = async () => {
+    if (!englishFull.trim()) { setAiError("먼저 영어 지문(칸2)을 입력하세요."); return; }
+    const keyToUse = apiKey || askForGeminiKey(apiKey,onChangeKey);
+    if (!keyToUse) { setAiError("Gemini API Key 없이도 직접 추가는 가능합니다."); return; }
+    setAiLoading(true); setAiError("");
+    try {
+      const parsed = await callGeminiJSON(
+        keyToUse,
+        `다음 영어 지문에서 한국 학생 중2-고3 수준의 주요 단어 5~8개를 추출하라.
+- 각 항목의 word는 동사면 동사원형, 명사면 단수형으로 쓴다.
+- 각 단어는 한글 뜻 후보 meanings, 영어 유의어 syn, 영어 반의어 ant를 반환한다.
+- meanings는 가능한 뜻을 자연스러운 한국어로 최대 4개까지 나열한다.
+- 유의어와 반의어는 한국 학생 중2-고3 수준에서 이해 가능한 쉬운 단어를 우선한다.
+- 사람들이 실제로 많이 쓰는 순서대로 나열한다.
+- 유의어와 반의어는 가능한 경우 최대 4개까지, 없으면 있는 수만 배열한다.
+- 마크다운 없이 아래 JSON 형식으로만 반환한다.
+{"words":[{"word":"baseword","meanings":["뜻1","뜻2"],"syn":["..."],"ant":["..."]}]}
+
+지문:${englishFull}`,
+        1400,
+        VOCAB_RESPONSE_SCHEMA
+      );
+      const candidates = normalizeCandidatePayload(parsed);
+      setAiCandidates(candidates);
+      setOpenSec(p => ({ ...p, sv:true }));
+      if (!candidates.length) setAiError("후보를 생성하지 못했습니다. 지문을 조금 더 길게 입력해 보세요.");
+    } catch(e) { setAiError("Gemini 추천 실패. API Key, 무료 티어 한도, 네트워크 상태를 확인하세요."); }
+    finally { setAiLoading(false); }
+  };
+
+  const toggleCandidate = (word, field, value) => {
+    setAiCandidates(prev=>prev.map(c=>{
+      if (c.word !== word) return c;
+      const cur = c.selected[field] || [];
+      const next = cur.includes(value) ? cur.filter(v=>v!==value) : [...cur,value].slice(0,4);
+      return { ...c, selected:{ ...c.selected, [field]:next } };
+    }));
+  };
+
+  const selectAllCandidate = word => {
+    setAiCandidates(prev=>prev.map(c=>c.word===word
+      ? { ...c, selected:{ meanings:c.meanings.slice(0,4), syn:c.syn.slice(0,4), ant:c.ant.slice(0,4) } }
+      : c
+    ));
+  };
+
+  const applySelectedCandidates = () => {
+    const selected = aiCandidates.reduce((acc,c)=>{
+      const meanings = c.selected.meanings || [];
+      const syn = c.selected.syn || [];
+      const ant = c.selected.ant || [];
+      if (meanings.length || syn.length || ant.length) {
+        acc[c.word] = normalizeVocabData({ ko:meanings.join(", "), syn, ant });
+      }
+      return acc;
+    }, {});
+    if (!Object.keys(selected).length) { setAiError("반영할 후보를 먼저 선택하세요."); return; }
+    setVocab(prev=>({...prev,...selected}));
+    Object.entries(selected).forEach(([word,data])=>setCachedWord(word,data));
+    setAiCandidates([]);
+    setAiError("");
+  };
+
+  const updSent = (i,f,v) => setSentences(p=>p.map((s,j)=>j===i?{...s,[f]:v}:s));
+  const addSent = () => setSentences(p=>[...p,{en:"",chunks:""}]);
+  const rmSent  = i => setSentences(p=>p.filter((_,j)=>j!==i));
+  const updVocab= (w,f,v) => setVocab(p=>({...p,[w]:{...p[w],[f]:v}}));
+  const rmVocab = w => setVocab(p=>{ const n={...p}; delete n[w]; return n; });
+  const addVocab= () => {
+    const w = window.prompt("추가할 영어 단어:");
+    if (w && w.trim()) setVocab(p=>({...p,[normalizeWordForLookup(w)]:{ko:"",syn:["","","",""],ant:["","","",""]}}));
+  };
+
+  const handleSave = () => {
+    if (!title.trim()) { alert("지문 제목을 입력하세요."); return; }
+    onSave({ ...unit, title:title.trim(),
+      koreanFull:   koreanRaw.split("\n").map(s=>s.trim()).filter(Boolean),
+      englishSentences: sentences.map(s=>s.en.trim()).filter(Boolean),
+      koreanChunks: sentences.map(s=>s.chunks.split("/").map(c=>c.trim()).filter(Boolean)),
+      vocab });
+  };
+
+  return (
+    <div style={{ paddingBottom:"40px" }}>
+      {/* 제목 */}
+      <div style={{ marginBottom:"16px" }}>
+        <label style={{ fontSize:"11px", fontWeight:700, letterSpacing:"0.15em", color:C.teal, textTransform:"uppercase" }}>지문 제목</label>
+        <input value={title} onChange={e=>setTitle(e.target.value)} placeholder="예: 2025 고1 모의고사 20번"
+          onKeyDown={e=>e.stopPropagation()} onKeyUp={e=>e.stopPropagation()} onClick={e=>e.stopPropagation()}
+          style={{ display:"block", width:"100%", marginTop:"6px", padding:"10px 14px", borderRadius:"12px",
+                   background:C.darkCard, border:`1px solid ${C.darkBorder}`, color:C.darkText, fontSize:"14px", outline:"none" }}/>
+      </div>
+
+      {/* 칸1 */}
+      <div style={{ marginBottom:"12px" }}>
+        <SectionCard lbl="칸 1" ttl="한글 해석 전체" sub="문장마다 엔터로 구분  ·  한글 TTS 듣기용" color={C.coral} isOpen={openSec.s1} onToggle={()=>toggle("s1")}>
+          <AutoTextarea value={koreanRaw} onChange={setKoreanRaw} minRows={4} maxRows={10}
+            placeholder={"많은 사람들은 재능이 타고나는 것이라고 믿는다.\n하지만 연구는 노력이..."}
+            style={{ background:"#0d1520", border:`1px solid ${C.darkBorder}`, color:C.darkText }}/>
+          <p style={{ fontSize:"11px", color:"#5a7090", marginTop:"4px" }}>
+            {koreanRaw.split("\n").filter(Boolean).length}문장 입력됨
+          </p>
+        </SectionCard>
+      </div>
+
+      {/* 칸2 */}
+      <div style={{ marginBottom:"12px" }}>
+        <SectionCard lbl="칸 2" ttl="영어 지문 전체" sub="영어 TTS 듣기용  ·  칸1+2 입력 후 아래 버튼으로 칸3+4 자동 배치" color={C.gold} isOpen={openSec.s2} onToggle={()=>toggle("s2")}>
+          <AutoTextarea value={englishFull} onChange={setEnglishFull} minRows={4} maxRows={10}
+            placeholder="Many people believe that talent is something you are born with. However..."
+            style={{ background:"#0d1520", border:`1px solid ${C.darkBorder}`, color:C.darkText }}/>
+          <button onClick={autoSplit}
+            style={{ marginTop:"8px", display:"inline-flex", alignItems:"center", gap:"6px",
+                     padding:"8px 16px", borderRadius:"10px", background:"#1e3a2e", color:C.teal,
+                     border:`1px solid ${C.teal}44`, cursor:"pointer", fontSize:"13px", fontWeight:700 }}>
+            <Icon name="Sparkles" size={15} color={C.teal}/>칸1+2 → 칸3+4 자동 배치
+          </button>
+          <p style={{ fontSize:"11px", color:"#5a7090", marginTop:"6px", lineHeight:"1.6" }}>
+            ※ 영어는 마침표 기준, 한글은 줄바꿈 기준으로 1:1 매칭합니다.<br/>
+            배치 후 칸3(영어)·칸4(한글)를 자유롭게 수정하고 슬래시(/)로 끊어읽기를 완성하세요.
+          </p>
+          {autoMsg && (
+            <div style={{ marginTop:"8px", padding:"8px 14px", borderRadius:"10px",
+                          background:"#1e3a2e", color:C.teal, fontSize:"13px", fontWeight:600 }}>
+              {autoMsg}
+            </div>
+          )}
+        </SectionCard>
+      </div>
+
+      {/* 칸3 + 4 */}
+      <div style={{ marginBottom:"12px" }}>
+        <SectionCard lbl="칸 3 + 4" ttl="영어 문장별 입력 & 한글 끊어읽기"
+              sub="자동 배치 후 영어 수정 가능 · 끊어읽기에 슬래시(/)로 의미단위 구분" color={C.teal} isOpen={openSec.s3} onToggle={()=>toggle("s3")}>
+          <div style={{ display:"flex", flexDirection:"column", gap:"12px" }}>
+            {sentences.map((s,i) => (
+              <div key={i} style={{ borderRadius:"12px", padding:"12px", background:"#0d1520", border:`1px solid ${C.darkBorder}` }}>
+                {/* 문장 번호 + 삭제 */}
+                <div style={{ display:"flex", alignItems:"center", gap:"8px", marginBottom:"8px" }}>
+                  <span style={{ fontSize:"11px", fontWeight:700, padding:"2px 8px", borderRadius:"999px",
+                    background:C.darkCard, color:C.teal }}>문장 {i+1}</span>
+                  <button onClick={()=>rmSent(i)} style={{ marginLeft:"auto", background:"none", border:"none", cursor:"pointer", padding:"2px" }}>
+                    <Icon name="Trash2" size={13} color="#5a7090"/>
+                  </button>
+                </div>
+
+                {/* 칸3: 영어 문장 — 최소 2줄, 최대 5줄 자동 확장 */}
+                <AutoTextarea value={s.en} onChange={v=>updSent(i,"en",v)}
+                  placeholder="영어 문장을 입력하세요 (긴 문장도 5줄까지 자동 확장됩니다)"
+                  minRows={2} maxRows={5}
+                  style={{ background:C.darkCard, border:`1px solid ${C.darkBorder}`, color:C.darkText,
+                           marginBottom:"8px" }}/>
+
+                {/* 칸4: 한글 끊어읽기 — 최소 2줄, 최대 5줄 자동 확장 */}
+                <div style={{ display:"flex", alignItems:"center", gap:"6px", marginBottom:"4px", flexWrap:"wrap" }}>
+                  <span style={{ fontSize:"11px", fontWeight:700, color:C.coral }}>↳ 한글 해석 · 끊어읽기</span>
+                  <span style={{ fontSize:"11px", color:"#5a7090" }}>
+                    {s.chunks ? "슬래시(/)로 의미단위를 직접 구분하세요" : "자동 배치 후 슬래시(/)로 의미단위 구분"}
+                  </span>
+                  {s.chunks && !s.chunks.includes("/") && (
+                    <span style={{ fontSize:"10px", padding:"1px 6px", borderRadius:"999px",
+                      background:"#1e3a2e", color:C.teal }}>한글 배치됨 · 슬래시 추가 필요</span>
+                  )}
+                </div>
+                <AutoTextarea value={s.chunks} onChange={v=>updSent(i,"chunks",v)}
+                  placeholder="자동 배치된 한글 문장을 슬래시(/)로 끊어주세요. 예) 많은 사람들은 / 믿는다 / 재능이 / 타고나는 것이라고"
+                  minRows={2} maxRows={5}
+                  style={{ background:C.darkCard, border:`1px solid ${C.coral}55`, color:C.darkText }}/>
+
+                {/* 끊어읽기 미리보기 태그 */}
+                {s.chunks && (
+                  <div style={{ display:"flex", flexWrap:"wrap", gap:"6px", marginTop:"8px" }}>
+                    {s.chunks.split("/").map((c,j)=>c.trim()&&(
+                      <span key={j} style={{ padding:"2px 10px", borderRadius:"999px", fontSize:"12px",
+                        background:C.coralLight, color:C.coral }}>{c.trim()}</span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ))}
+            <button onClick={addSent}
+              style={{ width:"100%", padding:"10px", borderRadius:"12px", border:`1px dashed ${C.darkBorder}`,
+                       background:"none", color:"#5a7090", cursor:"pointer", fontSize:"13px",
+                       display:"flex", alignItems:"center", justifyContent:"center", gap:"6px" }}>
+              <Icon name="Plus" size={14} color="#5a7090"/>문장 추가
+            </button>
+          </div>
+        </SectionCard>
+      </div>
+
+      {/* 단어 사전 */}
+      <div style={{ marginBottom:"16px" }}>
+        <SectionCard lbl="단어 사전" ttl="유의어 · 반의어" sub="Gemini 무료 티어 추천 후 교사가 검수·수정" color="#8b5cf6" isOpen={openSec.sv} onToggle={()=>toggle("sv")}>
+          <div style={{ display:"flex", flexWrap:"wrap", gap:"8px", marginBottom:"12px", alignItems:"center" }}>
+            <button onClick={aiRecommend} disabled={aiLoading}
+              style={{ display:"inline-flex", alignItems:"center", gap:"6px", padding:"7px 14px",
+                       borderRadius:"10px", background:"#2d1a5e", color:"#c4b5fd",
+                       border:"none", cursor:aiLoading?"not-allowed":"pointer", fontSize:"13px", fontWeight:600,
+                       opacity:aiLoading?0.6:1 }}>
+              {aiLoading
+                ? <><span className="spin" style={{ display:"inline-block" }}><Icon name="Loader2" size={14} color="#c4b5fd"/></span>AI 추천 중...</>
+                : <><Icon name="Wand2" size={14} color="#c4b5fd"/>Gemini 자동 추천</>}
+            </button>
+            <button onClick={addVocab}
+              style={{ display:"inline-flex", alignItems:"center", gap:"6px", padding:"7px 14px",
+                       borderRadius:"10px", background:C.darkCard, color:"#5a7090",
+                       border:`1px solid ${C.darkBorder}`, cursor:"pointer", fontSize:"13px", fontWeight:600 }}>
+              <Icon name="Plus" size={14} color="#5a7090"/>직접 추가
+            </button>
+            {aiError && <span style={{ fontSize:"12px", color:C.coral }}>{aiError}</span>}
+          </div>
+          {aiCandidates.length > 0 && (
+            <VocabCandidateReview
+              candidates={aiCandidates}
+              onToggle={toggleCandidate}
+              onSelectAll={selectAllCandidate}
+              onApply={applySelectedCandidates}
+              onCancel={()=>setAiCandidates([])}
+            />
+          )}
+          {!Object.keys(vocab).length && !aiCandidates.length
+            ? <p style={{ textAlign:"center", color:"#5a7090", fontSize:"13px", padding:"16px 0" }}>단어가 없습니다. Gemini 추천 또는 직접 추가하세요.</p>
+            : Object.keys(vocab).length > 0 && <div style={{ display:"flex", flexDirection:"column", gap:"8px" }}>
+                {Object.entries(vocab).map(([word,data])=>(
+                  <VocabRow key={word} word={word} data={data}
+                    onChange={(f,v)=>updVocab(word,f,v)} onRemove={()=>rmVocab(word)}/>
+                ))}
+              </div>}
+        </SectionCard>
+      </div>
+
+      {/* 저장/취소 */}
+      <div style={{ display:"flex", gap:"12px" }}>
+        <button onClick={onCancel}
+          style={{ padding:"10px 20px", borderRadius:"12px", background:C.darkCard,
+                   color:"#5a7090", border:`1px solid ${C.darkBorder}`, cursor:"pointer", fontSize:"14px", fontWeight:600 }}>
+          취소
+        </button>
+        <button onClick={handleSave}
+          style={{ flex:1, padding:"10px 20px", borderRadius:"12px", background:C.teal,
+                   color:"#fff", border:"none", cursor:"pointer", fontSize:"14px", fontWeight:700,
+                   display:"flex", alignItems:"center", justifyContent:"center", gap:"6px" }}>
+          <Icon name="Save" size={16} color="#fff"/>지문 저장
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/* ─── VocabCandidateReview ─── */
+function VocabCandidateReview({ candidates, onToggle, onSelectAll, onApply, onCancel }) {
+  const isSelected = (c, field, value) => (c.selected[field] || []).includes(value);
+  const selectedCount = candidates.reduce((sum,c)=>
+    sum + (c.selected.meanings||[]).length + (c.selected.syn||[]).length + (c.selected.ant||[]).length, 0);
+
+  const Chip = ({ c, field, value, color }) => {
+    const active = isSelected(c, field, value);
+    return (
+      <button onClick={()=>onToggle(c.word, field, value)}
+        style={{ padding:"4px 9px", borderRadius:"8px", fontSize:"12px", fontWeight:600,
+                 background:active?color:"#111822", color:active?"#fff":"#9aa8bc",
+                 border:`1px solid ${active?color:C.darkBorder}`, cursor:"pointer" }}>
+        {value}
+      </button>
+    );
+  };
+
+  const Column = ({ c, field, label, color, values }) => (
+    <div style={{ minWidth:0 }}>
+      <p style={{ fontSize:"11px", color, fontWeight:700, margin:"0 0 6px" }}>{label}</p>
+      <div style={{ display:"flex", flexWrap:"wrap", gap:"6px" }}>
+        {values.length
+          ? values.map(v=><Chip key={`${field}-${v}`} c={c} field={field} value={v} color={color}/>)
+          : <span style={{ fontSize:"12px", color:"#5a7090" }}>후보 없음</span>}
+      </div>
+    </div>
+  );
+
+  return (
+    <div style={{ marginBottom:"14px", padding:"12px", borderRadius:"12px",
+                  background:"#0d1520", border:`1px solid ${C.darkBorder}` }}>
+      <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:"10px",
+                    marginBottom:"10px", flexWrap:"wrap" }}>
+        <div>
+          <p style={{ margin:0, color:"#c4b5fd", fontSize:"13px", fontWeight:700 }}>Gemini 후보 검수</p>
+          <p style={{ margin:"2px 0 0", color:"#5a7090", fontSize:"11px" }}>
+            뜻, 유의어, 반의어 후보를 선택한 뒤 단어장에 반영하세요.
+          </p>
+        </div>
+        <div style={{ display:"flex", gap:"8px", flexWrap:"wrap" }}>
+          <button onClick={onCancel}
+            style={{ padding:"6px 12px", borderRadius:"10px", background:C.darkCard,
+                     color:"#5a7090", border:`1px solid ${C.darkBorder}`, cursor:"pointer", fontSize:"12px", fontWeight:700 }}>
+            후보 취소
+          </button>
+          <button onClick={onApply}
+            style={{ padding:"6px 12px", borderRadius:"10px", background:C.teal,
+                     color:"#fff", border:"none", cursor:"pointer", fontSize:"12px", fontWeight:700 }}>
+            선택 항목 반영 ({selectedCount})
+          </button>
+        </div>
+      </div>
+
+      <div style={{ display:"flex", flexDirection:"column", gap:"10px" }}>
+        {candidates.map(c=>(
+          <div key={c.word} style={{ padding:"10px", borderRadius:"10px",
+                                    background:C.darkCard, border:`1px solid ${C.darkBorder}` }}>
+            <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:"8px",
+                          marginBottom:"10px", flexWrap:"wrap" }}>
+              <span style={{ color:"#c4b5fd", fontWeight:700, fontSize:"14px" }}>{c.word}</span>
+              <button onClick={()=>onSelectAll(c.word)}
+                style={{ padding:"4px 9px", borderRadius:"8px", background:"#2d1a5e",
+                         color:"#c4b5fd", border:"none", cursor:"pointer", fontSize:"11px", fontWeight:700 }}>
+                이 단어 전체 선택
+              </button>
+            </div>
+            <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",
+                          gap:"12px" }}>
+              <Column c={c} field="meanings" label="1 뜻 후보" color={C.gold} values={c.meanings}/>
+              <Column c={c} field="syn" label="2 유의어" color={C.teal} values={c.syn}/>
+              <Column c={c} field="ant" label="3 반의어" color={C.coral} values={c.ant}/>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ─── VocabRow ─── */
+function VocabRow({ word, data, onChange, onRemove }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div style={{ borderRadius:"12px", overflow:"hidden", border:`1px solid ${C.darkBorder}` }}>
+      <div onClick={()=>setOpen(p=>!p)} style={{ display:"flex", alignItems:"center", padding:"8px 12px",
+        background:C.darkCard, cursor:"pointer" }}>
+        <span style={{ fontWeight:600, fontSize:"13px", color:"#c4b5fd", marginRight:"8px" }}>{word}</span>
+        <span style={{ fontSize:"13px", color:C.darkText }}>{data.ko}</span>
+        <div style={{ marginLeft:"auto", display:"flex", gap:"8px", alignItems:"center" }}>
+          <button onClick={e=>{e.stopPropagation();onRemove();}} style={{ background:"none",border:"none",cursor:"pointer",padding:"2px" }}>
+            <Icon name="Trash2" size={13} color={C.coral}/>
+          </button>
+          <Icon name={open?"ChevronUp":"ChevronDown"} size={14} color="#5a7090"/>
+        </div>
+      </div>
+      {open && (
+        <div style={{ padding:"12px", background:"#0d1520", display:"flex", flexDirection:"column", gap:"8px" }}>
+          <input value={data.ko} onChange={e=>onChange("ko",e.target.value)} placeholder="한글 뜻"
+            onKeyDown={e=>e.stopPropagation()} onKeyUp={e=>e.stopPropagation()} onClick={e=>e.stopPropagation()}
+            style={{ width:"100%", padding:"7px 12px", borderRadius:"8px", fontSize:"13px",
+                     background:C.darkCard, border:`1px solid ${C.darkBorder}`, color:C.darkText, outline:"none" }}/>
+          {[["syn","유의어",C.teal],["ant","반의어",C.coral]].map(([f,lbl,col])=>(
+            <div key={f}>
+              <p style={{ fontSize:"11px", color:col, marginBottom:"4px" }}>{lbl} (최대 4개, 콤마 구분)</p>
+              <input value={(data[f]||[]).filter(Boolean).join(", ")}
+                onChange={e=>onChange(f,e.target.value.split(",").map(s=>s.trim()))}
+                onKeyDown={e=>e.stopPropagation()} onKeyUp={e=>e.stopPropagation()} onClick={e=>e.stopPropagation()}
+                style={{ width:"100%", padding:"7px 12px", borderRadius:"8px", fontSize:"13px",
+                         background:C.darkCard, border:`1px solid ${col}44`, color:C.darkText, outline:"none" }}/>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ════════════════════════════════════════ 학생 모드 ════════════════════════════════════════ */
+function StudentMode({ units, selected, selectedAssignment, studentSession, onStudentSession, onSelect, onBack, onHome, speak, speakAll, stop, apiKey, onChangeKey, syncStatus, classroomId, allowAiLookup, canSaveVocab, onSaveVocab }) {
+  const studentOnly = isStudentSharedMode();
+  const recordAssignmentResult = async (payload) => {
+    if (!studentOnly || !studentSession?.session_token || !selectedAssignment) return;
+    await callStudentApi("recordResult", {
+      assignment_id:selectedAssignment.id,
+      ...payload
+    }, studentSession.session_token);
+  };
+
+  if (studentOnly && !selected) {
+    return <StudentPortal units={units} classroomId={classroomId} session={studentSession}
+      onSession={onStudentSession} onSelect={onSelect}/>;
+  }
+
+  if (!selected) return (
+    <div style={{ minHeight:"100vh", background:C.cream }}>
+      <div style={{ position:"sticky", top:0, zIndex:10, display:"flex", alignItems:"center", gap:"8px",
+        padding:"10px 16px", background:C.paper, borderBottom:`1px solid ${C.border}`, flexWrap:"wrap" }}>
+        <button onClick={onHome} style={{ background:"none",border:"none",cursor:"pointer",padding:"4px" }}>
+          <Icon name="Home" size={18} color={C.teal}/>
+        </button>
+        <span style={{ fontSize:"13px", fontWeight:600, color:C.teal }}>학생 모드</span>
+        <span style={{ fontSize:"11px", color:C.muted }}>교실 {classroomId} · {syncStatus}</span>
+      </div>
+      <div style={{ maxWidth:"600px", margin:"0 auto", padding:"16px" }}>
+        <h2 style={{ fontSize:"17px", fontWeight:700, marginBottom:"16px", color:C.ink }}>지문 선택</h2>
+        {!units.length
+          ? <p style={{ color:C.muted, fontSize:"14px" }}>교사가 아직 지문을 등록하지 않았습니다.</p>
+          : <div style={{ display:"flex", flexDirection:"column", gap:"12px" }}>
+              {units.map(u=>(
+                <button key={u.id} onClick={()=>onSelect(u)}
+                  style={{ textAlign:"left", borderRadius:"16px", padding:"14px 16px",
+                           background:C.paper, border:`1px solid ${C.border}`, cursor:"pointer" }}>
+                  <p style={{ fontWeight:600, fontSize:"15px", color:C.ink, margin:0 }}>{u.title}</p>
+                  <p style={{ fontSize:"12px", color:C.muted, marginTop:"4px" }}>
+                    {u.englishSentences.length}문장 · 단어 {Object.keys(u.vocab).length}개
+                  </p>
+                </button>
+              ))}
+            </div>}
+      </div>
+    </div>
+  );
+  return <GamePlayer unit={selected} speak={speak} speakAll={speakAll} stop={stop}
+    onBack={()=>{stop();onBack();}} onHome={()=>{stop();onHome();}} apiKey={apiKey} onChangeKey={onChangeKey}
+    allowAiLookup={allowAiLookup} canSaveVocab={canSaveVocab} onSaveVocab={onSaveVocab}
+    assignment={selectedAssignment} onAssignmentComplete={recordAssignmentResult}/>;
+}
+
+function StudentPortal({ units, classroomId, session, onSession, onSelect }) {
+  const [loginCode, setLoginCode] = useState("");
+  const [pin, setPin] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [dashboard, setDashboard] = useState(null);
+  const [weekBase, setWeekBase] = useState(new Date());
+  const [monthBase, setMonthBase] = useState(new Date());
+
+  const loadDashboard = async (token=session?.session_token) => {
+    if (!token) return;
+    setLoading(true); setError("");
+    try {
+      const data = await callStudentApi("dashboard", {}, token);
+      setDashboard(data);
+    } catch(e) {
+      setError("학생 정보를 불러오지 못했습니다. 다시 로그인하세요.");
+      onSession(null);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => { if (session?.session_token) loadDashboard(session.session_token); }, [session?.session_token]);
+
+  const login = async () => {
+    setLoading(true); setError("");
+    try {
+      const data = await callStudentApi("login", {
+        classroom_id:classroomId,
+        student_code:loginCode.trim().toLowerCase(),
+        pin:pin.trim()
+      });
+      const next = { session_token:data.session_token, expires_at:data.expires_at, student:data.student };
+      onSession(next);
+      setPin("");
+    } catch(e) {
+      setError("아이디 또는 PIN을 확인하세요.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const logout = () => { onSession(null); setDashboard(null); };
+
+  if (!session?.session_token) {
+    return (
+      <div style={{ minHeight:"100vh", display:"flex", alignItems:"center", justifyContent:"center", background:C.cream, padding:"20px" }}>
+        <div style={{ width:"100%", maxWidth:"420px", background:C.paper, border:`1px solid ${C.border}`, borderRadius:"18px", padding:"22px" }}>
+          <h1 style={{ fontSize:"22px", margin:"0 0 6px", color:C.ink }}>학생 로그인</h1>
+          <p style={{ margin:"0 0 18px", color:C.muted, fontSize:"13px" }}>교실 {classroomId} · 교사가 발급한 아이디와 4자리 PIN을 입력하세요.</p>
+          <div style={{ display:"grid", gap:"10px" }}>
+            <input value={loginCode} onChange={e=>setLoginCode(e.target.value)} placeholder="학생 아이디 예: s001"
+              autoCapitalize="none" style={lightInputStyle()}/>
+            <input value={pin} onChange={e=>setPin(e.target.value.replace(/\D/g,"").slice(0,4))} placeholder="4자리 PIN"
+              inputMode="numeric" type="password" style={lightInputStyle()}/>
+            {error && <p style={{ margin:0, color:C.coral, fontSize:"13px" }}>{error}</p>}
+            <button onClick={login} disabled={loading || !loginCode.trim() || pin.length!==4}
+              style={{ padding:"12px", borderRadius:"12px", background:C.teal, color:"#fff", border:"none",
+                cursor:"pointer", fontWeight:800 }}>{loading ? "확인 중..." : "로그인"}</button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const student = dashboard?.student || session.student;
+  const assignments = dashboard?.assignments || [];
+  const results = dashboard?.results || [];
+  const resultByAssignment = Object.fromEntries(results.map(r=>[r.assignment_id, r]));
+  const openAssignment = a => {
+    const unit = units.find(u=>String(u.id)===String(a.unit_id));
+    if (!unit) {
+      alert("이 과제의 지문이 아직 앱에 동기화되지 않았습니다. 잠시 후 다시 시도하세요.");
+      return;
+    }
+    onSelect(unit, a);
+  };
+
+  return (
+    <div style={{ minHeight:"100vh", background:C.cream }}>
+      <div style={{ position:"sticky", top:0, zIndex:10, background:C.paper, borderBottom:`1px solid ${C.border}`,
+        padding:"10px 16px", display:"flex", alignItems:"center", justifyContent:"space-between", gap:"10px" }}>
+        <div>
+          <p style={{ margin:0, fontSize:"13px", fontWeight:800, color:C.teal }}>학생 앱</p>
+          <p style={{ margin:"2px 0 0", fontSize:"11px", color:C.muted }}>{student?.student_code} · {student?.display_name || "학생"} · 교실 {classroomId}</p>
+        </div>
+        <button onClick={logout} style={{ padding:"7px 10px", borderRadius:"9px", border:`1px solid ${C.border}`,
+          background:C.paper, color:C.muted, cursor:"pointer", fontSize:"12px", fontWeight:700 }}>로그아웃</button>
+      </div>
+      <div style={{ maxWidth:"760px", margin:"0 auto", padding:"16px", display:"grid", gap:"14px" }}>
+        {error && <p style={{ color:C.coral, fontSize:"13px", margin:0 }}>{error}</p>}
+        <section style={lightPanelStyle()}>
+          <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:"12px", gap:"8px" }}>
+            <h2 style={{ margin:0, fontSize:"18px", color:C.ink }}>오늘의 과제</h2>
+            <button onClick={()=>loadDashboard()} style={{ padding:"6px 10px", borderRadius:"8px", border:`1px solid ${C.border}`,
+              background:C.paper, color:C.muted, cursor:"pointer", fontSize:"12px", fontWeight:700 }}>{loading ? "동기화 중" : "새로고침"}</button>
+          </div>
+          {!assignments.length ? <p style={{ color:C.muted, fontSize:"14px" }}>아직 배정된 과제가 없습니다.</p> : (
+            <div style={{ display:"grid", gap:"10px" }}>
+              {assignments.map(a=>{
+                const r = resultByAssignment[a.id];
+                const tone = r ? scoreTone(r.score) : { bg:C.cream, color:C.muted };
+                return (
+                  <div key={a.id} style={{ borderRadius:"14px", border:`1px solid ${C.border}`, padding:"12px", background:C.paper }}>
+                    <div style={{ display:"flex", justifyContent:"space-between", gap:"10px", alignItems:"flex-start" }}>
+                      <div>
+                        <p style={{ margin:0, fontWeight:800, color:C.ink }}>{a.title}</p>
+                        <p style={{ margin:"4px 0 0", fontSize:"12px", color:C.muted }}>마감 {a.due_at ? new Date(a.due_at).toLocaleString() : "없음"}</p>
+                        {r && <p style={{ margin:"6px 0 0", fontSize:"12px", fontWeight:800, color:tone.color }}>{resultStatusText(r)} · {formatMinutes(r.duration_seconds)} · 성공률 {r.score}%</p>}
+                      </div>
+                      <button onClick={()=>openAssignment(a)} style={{ padding:"8px 12px", borderRadius:"10px", background:r?tone.bg:C.teal,
+                        color:r?tone.color:"#fff", border:"none", cursor:"pointer", fontWeight:800 }}>{r ? "다시 하기" : "시작"}</button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+        <StudentLightCalendar title="주간 캘린더" days={getWeekDays(weekBase)} results={results} base={weekBase}
+          onPrev={()=>setWeekBase(addDays(weekBase,-7))} onNext={()=>setWeekBase(addDays(weekBase,7))}/>
+        <StudentLightCalendar title={`${monthBase.getFullYear()}년 ${monthBase.getMonth()+1}월 성과 달력`} days={getMonthDays(monthBase)} results={results} base={monthBase}
+          month onPrev={()=>setMonthBase(new Date(monthBase.getFullYear(), monthBase.getMonth()-1, 1))}
+          onNext={()=>setMonthBase(new Date(monthBase.getFullYear(), monthBase.getMonth()+1, 1))}/>
+      </div>
+    </div>
+  );
+}
+
+function StudentLightCalendar({ title, days, results, base, onPrev, onNext, month=false }) {
+  const rowsByDate = results.reduce((acc,r)=>{
+    const key = toLocalDateKey(r.last_completed_at);
+    (acc[key] ||= []).push(r);
+    return acc;
+  }, {});
+  return (
+    <section style={lightPanelStyle()}>
+      <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:"12px" }}>
+        <h2 style={{ margin:0, fontSize:"18px", color:C.ink }}>{title}</h2>
+        <div style={{ display:"flex", gap:"6px" }}>
+          <button onClick={onPrev} style={lightMiniBtn()}>이전</button>
+          <button onClick={onNext} style={lightMiniBtn()}>다음</button>
+        </div>
+      </div>
+      <div style={{ display:"grid", gridTemplateColumns:"repeat(7, minmax(0, 1fr))", gap:"7px" }}>
+        {days.map((day,i)=>{
+          const key = toLocalDateKey(day);
+          const rows = rowsByDate[key] || [];
+          return (
+            <div key={key} style={{ minHeight:month?"82px":"108px", borderRadius:"10px", border:`1px solid ${C.border}`,
+              background:C.cream, padding:"7px", overflow:"hidden" }}>
+              <p style={{ margin:"0 0 5px", fontSize:"12px", fontWeight:800, color:C.ink }}>{month ? day.getDate() : `${["월","화","수","목","금","토","일"][i]} ${day.getDate()}`}</p>
+              <p style={{ margin:"0 0 5px", fontSize:"10px", color:C.muted }}>{rows.length}개 완료</p>
+              {rows.slice(0, month?2:4).map(r=>{
+                const tone = scoreTone(r.score);
+                return <div key={r.assignment_id} style={{ marginBottom:"4px", padding:"4px 5px", borderRadius:"7px",
+                  background:tone.bg, color:tone.color, fontSize:"10px", fontWeight:800, lineHeight:1.25 }}>{shortTitle(r.title)} {r.is_late ? "지각" : "완료"}</div>;
+              })}
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+function lightInputStyle(extra={}) {
+  return { width:"100%", padding:"12px", borderRadius:"12px", border:`1px solid ${C.border}`,
+    background:C.paper, color:C.ink, outline:"none", ...extra };
+}
+
+function lightPanelStyle() {
+  return { background:C.paper, border:`1px solid ${C.border}`, borderRadius:"18px", padding:"16px" };
+}
+
+function lightMiniBtn() {
+  return { padding:"6px 10px", borderRadius:"8px", border:`1px solid ${C.border}`,
+    background:C.paper, color:C.muted, cursor:"pointer", fontSize:"12px", fontWeight:700 };
+}
+
+/* ════════════════════════════════════════ 게임 플레이어 ════════════════════════════════════════ */
+function GamePlayer({ unit, speak, speakAll, stop, onBack, onHome, apiKey, onChangeKey, allowAiLookup, canSaveVocab, onSaveVocab, assignment=null, onAssignmentComplete=null }) {
+  const [step, setStep] = useState(1);
+  const startedAtRef = useRef(new Date().toISOString());
+  const go = s => { stop(); setStep(s); };
+  const steps = [
+    {n:1,label:"한글 듣기",icon:"Headphones"},
+    {n:2,label:"영어 듣기",icon:"Headphones"},
+    {n:3,label:"단어 게임",icon:"BookOpen"},
+    {n:4,label:"독해 배열",icon:"ListOrdered"},
+  ];
+  return (
+    <div style={{ minHeight:"100vh", background:C.cream }}>
+      <div style={{ position:"sticky", top:0, zIndex:10, background:C.paper, borderBottom:`1px solid ${C.border}` }}>
+        <div style={{ display:"flex", alignItems:"center", gap:"8px", padding:"10px 16px" }}>
+          <button onClick={onBack} style={{ background:"none",border:"none",cursor:"pointer",padding:"4px" }}>
+            <Icon name="ArrowLeft" size={16} color={C.muted}/>
+          </button>
+          <p style={{ fontSize:"13px", fontWeight:600, color:C.ink, margin:0, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{unit.title}</p>
+        </div>
+        <div style={{ display:"flex", gap:"6px", padding:"0 16px 10px", overflowX:"auto" }}>
+          {steps.map(({n,label,icon})=>(
+            <div key={n} style={{ display:"inline-flex", alignItems:"center", gap:"5px",
+              padding:"4px 10px", borderRadius:"999px", fontSize:"12px", fontWeight:600, flexShrink:0,
+              background:step===n?C.teal:"transparent", color:step===n?"#fff":C.muted,
+              border:step===n?"none":`1px solid ${C.border}` }}>
+              <Icon name={icon} size={12} color={step===n?"#fff":C.muted}/>{label}
+            </div>
+          ))}
+        </div>
+      </div>
+      <div style={{ maxWidth:"600px", margin:"0 auto", padding:"16px" }}>
+        <div style={{ borderRadius:"20px", padding:"20px", background:C.paper, border:`1px solid ${C.border}` }}>
+          {step===1 && <GameStep1 unit={unit} speakAll={speakAll} stop={stop} onNext={()=>go(2)}/>}
+          {step===2 && <GameStep2 unit={unit} speakAll={speakAll} stop={stop} onPrev={()=>go(1)} onNext={()=>go(3)}/>}
+          {step===3 && <GameStep3 unit={unit} speak={speak} onPrev={()=>go(2)} onNext={()=>go(4)}
+            apiKey={apiKey} onChangeKey={onChangeKey} allowAiLookup={allowAiLookup}
+            canSaveVocab={canSaveVocab} onSaveVocab={onSaveVocab}/>}
+          {step===4 && <GameStep4 unit={unit} speak={speak} onPrev={()=>go(3)} onRestart={()=>go(1)}
+            assignment={assignment} startedAt={startedAtRef.current} onAssignmentComplete={onAssignmentComplete}/>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function SecTitle({ icon, sub, children }) {
+  return (
+    <div style={{ marginBottom:"12px" }}>
+      <p style={{ fontSize:"10px", fontWeight:700, letterSpacing:"0.15em", color:C.coral, textTransform:"uppercase", margin:0 }}>{sub}</p>
+      <h2 style={{ fontSize:"19px", fontWeight:700, display:"flex", alignItems:"center", gap:"8px", marginTop:"2px" }}>
+        <Icon name={icon} size={20} color={C.teal}/>{children}
+      </h2>
+    </div>
+  );
+}
+
+/* ── Step 1 ── */
+function GameStep1({ unit, speakAll, stop, onNext }) {
+  const [active, setActive] = useState(-1);
+  const [playing, setPlaying] = useState(false);
+  const playAll = async () => {
+    setPlaying(true);
+    const ok = await speakAll(unit.koreanFull, "ko-KR", setActive);
+    setActive(-1);
+    setPlaying(false);
+    if (!ok) alert(TTS_HELP_MESSAGE);
+  };
+  return (
+    <div>
+      <SecTitle icon="Headphones" sub="STEP 1">한글 지문 전체 듣기</SecTitle>
+      <p style={{ fontSize:"13px", color:C.muted, marginBottom:"16px" }}>먼저 한글로 전체 내용을 들으며 문맥을 파악하세요.</p>
+      <div style={{ marginBottom:"20px" }}>
+        {unit.koreanFull.map((s,i)=>(
+          <p key={i} style={{ padding:"8px 12px", borderRadius:"10px", fontSize:"15px", lineHeight:"1.6", marginBottom:"4px", transition:"all 0.2s",
+            background:active===i?C.tealLight:"transparent", color:active===i?C.teal:C.ink, fontWeight:active===i?600:400 }}>{s}</p>
+        ))}
+      </div>
+      <div style={{ display:"flex", gap:"8px", flexWrap:"wrap" }}>
+        <Btn primary onClick={playAll} disabled={playing}><Icon name="Volume2" size={15} color="#fff"/>{playing?"재생 중...":"전체 듣기"}</Btn>
+        <Btn onClick={playAll} disabled={playing}><Icon name="Repeat" size={15} color={C.ink}/>반복 듣기</Btn>
+        <Btn ghost onClick={()=>{stop();onNext();}}>넘어가기 <Icon name="ArrowRight" size={15} color={C.coral}/></Btn>
+      </div>
+    </div>
+  );
+}
+
+/* ── Step 2 ── */
+function GameStep2({ unit, speakAll, stop, onPrev, onNext }) {
+  const [active, setActive] = useState(-1);
+  const [playing, setPlaying] = useState(false);
+  const playAll = async () => {
+    setPlaying(true);
+    const ok = await speakAll(unit.englishSentences, "en-US", setActive);
+    setActive(-1);
+    setPlaying(false);
+    if (!ok) alert(TTS_HELP_MESSAGE);
+  };
+  return (
+    <div>
+      <SecTitle icon="Headphones" sub="STEP 2">영어 지문 전체 듣기</SecTitle>
+      <p style={{ fontSize:"13px", color:C.muted, marginBottom:"16px" }}>영어 원문을 한 문장씩 들어보세요.</p>
+      <div style={{ marginBottom:"20px" }}>
+        {unit.englishSentences.map((s,i)=>(
+          <p key={i} style={{ padding:"8px 12px", borderRadius:"10px", fontSize:"15px", lineHeight:"1.6", marginBottom:"4px", transition:"all 0.2s",
+            background:active===i?C.coralLight:"transparent", color:active===i?C.coral:C.ink, fontWeight:active===i?600:400 }}>{s}</p>
+        ))}
+      </div>
+      <div style={{ display:"flex", gap:"8px", flexWrap:"wrap" }}>
+        <Btn primary onClick={playAll} disabled={playing}><Icon name="Volume2" size={15} color="#fff"/>{playing?"재생 중...":"듣기"}</Btn>
+        <Btn onClick={()=>{stop();onPrev();}}>이전</Btn>
+        <Btn ghost onClick={()=>{stop();onNext();}}>넘어가기 <Icon name="ArrowRight" size={15} color={C.coral}/></Btn>
+      </div>
+    </div>
+  );
+}
+
+/* ── Step 3 ── */
+function GameStep3({ unit, speak, onPrev, onNext, apiKey, onChangeKey, allowAiLookup, canSaveVocab, onSaveVocab }) {
+  const [si, setSi]     = useState(0);
+  const [pool, setPool] = useState([]);
+  const [sel, setSel]   = useState(null);
+  const [cache, setCache] = useState(()=>readWordCache());     // AI로 즉석 생성한 단어 데이터 캐시
+  const [loading, setLoading] = useState(false);
+  const [savedNotice, setSavedNotice] = useState("");
+  const [phraseMode, setPhraseMode] = useState(false);
+  const [phraseParts, setPhraseParts] = useState([]);
+  const [phraseText, setPhraseText] = useState("");
+  const [phraseKo, setPhraseKo] = useState("");
+  const [phraseSyn, setPhraseSyn] = useState("");
+  const [phraseAnt, setPhraseAnt] = useState("");
+  const [phraseNote, setPhraseNote] = useState("");
+  const [phraseLoading, setPhraseLoading] = useState(false);
+  const [editingPhraseKey, setEditingPhraseKey] = useState("");
+
+  const sent = unit.englishSentences[si]||"";
+  const tokens = tokenizeEnglishWords(sent);
+  const lookupKey = (w,i) => normalizeWordForLookup(w, unit.vocab, cache, { prev:tokens[i-1], next:tokens[i+1] });
+  const tokenKeys = tokens.map((w,i)=>lookupKey(w,i));
+  const tokenOrder = tokenKeys.reduce((acc,k,i) => {
+    if (k && acc[k] === undefined) acc[k] = i;
+    return acc;
+  }, {});
+
+  // 사전(교사 등록) 우선, 없으면 캐시(AI 생성) 사용
+  const getData = k => unit.vocab[k] || cache[k] || null;
+  const lookup  = (w,i) => getData(lookupKey(w,i));
+  const partsForPhrase = (key, data) => Array.isArray(data?.parts) && data.parts.length
+    ? data.parts.map(normalizeVocabKey).filter(Boolean)
+    : String(key || "").split(/\s+/).map(normalizeVocabKey).filter(Boolean);
+  const phraseAppearsInSentence = parts => {
+    if (!parts.length || parts.length > tokenKeys.length) return false;
+    for (let i=0;i<=tokenKeys.length-parts.length;i++) {
+      if (parts.every((p,j)=>tokenKeys[i+j] === p)) return true;
+    }
+    return false;
+  };
+  const relatedPhrasesForWord = k => Object.entries(unit.vocab || {})
+    .filter(([key,data]) => data?.type === "phrase" || key.includes(" "))
+    .filter(([key,data]) => {
+      const parts = partsForPhrase(key,data);
+      return parts.includes(k) && phraseAppearsInSentence(parts);
+    })
+    .map(([key])=>key);
+  const orderPhraseParts = parts => [...new Set(parts)]
+    .sort((a,b)=>(tokenOrder[a] ?? 999) - (tokenOrder[b] ?? 999));
+  const parseList = text => String(text || "").split(",").map(s=>s.trim()).filter(Boolean).slice(0,4);
+  const resetPhraseDraft = () => {
+    setPhraseParts([]);
+    setPhraseText("");
+    setPhraseKo("");
+    setPhraseSyn("");
+    setPhraseAnt("");
+    setPhraseNote("");
+    setEditingPhraseKey("");
+  };
+  const togglePhrasePart = (k) => {
+    setSavedNotice("");
+    setPhraseParts(prev => {
+      const next = prev.includes(k) ? prev.filter(x=>x!==k) : orderPhraseParts([...prev, k]);
+      setPhraseText(next.join(" "));
+      return next;
+    });
+  };
+  const startPhraseMode = () => {
+    setPhraseMode(true);
+    setSavedNotice("");
+    if (!phraseParts.length) setPhraseText("");
+  };
+  const stopPhraseMode = () => {
+    setPhraseMode(false);
+    resetPhraseDraft();
+  };
+  const loadSelectedPhraseForEdit = () => {
+    if (!sel || !d) return;
+    setPhraseMode(true);
+    const parts = Array.isArray(d.parts) && d.parts.length ? d.parts : sel.split(/\s+/).filter(Boolean);
+    setPhraseParts(orderPhraseParts(parts));
+    setPhraseText(sel);
+    setPhraseKo(d.ko || "");
+    setPhraseSyn((d.syn || []).filter(Boolean).join(", "));
+    setPhraseAnt((d.ant || []).filter(Boolean).join(", "));
+    setPhraseNote(d.note || "");
+    setEditingPhraseKey(sel);
+    setSavedNotice("");
+  };
+  const recommendPhrase = async () => {
+    const expr = normalizeVocabKey(phraseText);
+    if (!expr) { alert("먼저 표현을 입력하세요."); return; }
+    const keyToUse = apiKey || askForGeminiKey(apiKey,onChangeKey);
+    if (!keyToUse) return;
+    setPhraseLoading(true);
+    try {
+      const parsed = await callGeminiJSON(
+        keyToUse,
+        `영어 표현 "${expr}"의 정보를 아래 JSON으로만 반환하라(마크다운/설명 없이).
+- 이 표현은 단어 하나가 아니라 구동사, 숙어, 또는 고정 표현일 수 있다.
+- word는 반드시 "${expr}"로 쓴다.
+- meanings는 한국 학생 중2-고3 수준에서 이해 가능한 자연스러운 한글 뜻을 최대 4개까지 나열한다.
+- syn은 바꿔 쓸 수 있는 쉬운 영어 표현을 많이 쓰는 순서로 최대 4개까지 나열한다.
+- ant는 반대 표현이 자연스럽게 있으면 최대 4개까지, 없으면 빈 배열로 둔다.
+{"words":[{"word":"${expr}","meanings":["뜻1"],"syn":["..."],"ant":["..."]}]}`,
+        700,
+        VOCAB_RESPONSE_SCHEMA
+      );
+      const found = normalizeCandidatePayload(parsed)[0];
+      if (!found) throw new Error("NO_PHRASE_RESULT");
+      setPhraseKo(found.meanings.join(", "));
+      setPhraseSyn(found.syn.join(", "));
+      setPhraseAnt(found.ant.join(", "));
+    } catch(e) {
+      alert("표현 뜻을 불러오지 못했습니다. 직접 입력해 주세요.");
+    } finally {
+      setPhraseLoading(false);
+    }
+  };
+  const savePhrase = () => {
+    const key = normalizeVocabKey(phraseText);
+    const ko = phraseKo.trim();
+    if (phraseParts.length < 2) { alert("표현으로 묶을 단어를 2개 이상 선택하세요."); return; }
+    if (!key) { alert("표현을 입력하세요."); return; }
+    if (!ko) { alert("한글 뜻을 입력하세요."); return; }
+    if (unit.vocab?.[key] && editingPhraseKey !== key && !window.confirm("이미 저장된 표현입니다. 수정해서 덮어쓸까요?")) return;
+    const ok = onSaveVocab?.(unit.id, key, {
+      ko,
+      syn: parseList(phraseSyn),
+      ant: parseList(phraseAnt),
+      type:"phrase",
+      parts:phraseParts,
+      note:phraseNote.trim()
+    }, editingPhraseKey);
+    if (ok) {
+      setPool(prev=>prev.includes(key) ? prev : [...prev, key]);
+      setSel(key);
+      setSavedNotice(`${key} 저장됨`);
+      setPhraseMode(false);
+      resetPhraseDraft();
+    } else {
+      setSavedNotice("표현 저장 실패");
+    }
+  };
+
+  // AI로 단어 데이터 생성
+  const fetchWord = async (word) => {
+    const cached = getCachedWord(word);
+    if (cached) {
+      setCache(prev=>({ ...prev, [word]: cached }));
+      return;
+    }
+    if (!allowAiLookup) {
+      setCache(prev=>({ ...prev, [word]: { ko:"(교사 단어장에 등록되지 않은 단어입니다)", syn:[], ant:[] } }));
+      return;
+    }
+    const keyToUse = apiKey || askForGeminiKey(apiKey,onChangeKey);
+    if (!keyToUse) {
+      setCache(prev=>({ ...prev, [word]: { ko:"(교사 단어장에 등록되지 않은 단어입니다)", syn:[], ant:[] } }));
+      return;
+    }
+    setLoading(true);
+    try {
+      const parsed = await callGeminiJSON(
+        keyToUse,
+        `영어 단어 "${word}"의 정보를 아래 JSON으로만 반환하라(마크다운/설명 없이).
+- words 배열에는 1개 항목만 넣는다.
+- word는 "${word}"가 동사면 동사원형, 명사면 단수형으로 쓴다.
+- meanings는 가능한 한글 뜻을 자연스러운 한국어로 최대 4개까지 나열한다.
+- 한국 학생 중2-고3 수준에서 이해 가능한 쉬운 영어 유의어와 반의어를 우선한다.
+- 사람들이 실제로 많이 쓰는 순서대로 나열한다.
+- 유의어와 반의어는 가능한 경우 최대 4개까지, 없으면 있는 수만 배열한다.
+{"words":[{"word":"${word}","meanings":["뜻1"],"syn":["..."],"ant":["..."]}]}`,
+        700,
+        VOCAB_RESPONSE_SCHEMA
+      );
+      const found = normalizeCandidatePayload(parsed)[0];
+      const normalized = normalizeVocabData(found ? { ko:found.meanings.join(", "), syn:found.syn, ant:found.ant } : parsed);
+      setCache(prev=>({ ...prev, [word]: normalized }));
+      setCachedWord(word, normalized);
+    } catch(e) {
+      // 실패 시 최소 데이터라도 표시
+      setCache(prev=>({ ...prev, [word]: { ko:"(Gemini에서 뜻을 불러오지 못했습니다)", syn:[], ant:[] } }));
+    } finally { setLoading(false); }
+  };
+
+  const tapWord = (w,i) => {
+    const k=lookupKey(w,i);
+    if(!k) return;
+    speak(k,"en-US");
+    const phraseKeys = relatedPhrasesForWord(k);
+    setPool(prev => {
+      const next = [...prev];
+      [k, ...phraseKeys].forEach(item => {
+        if (item && !next.includes(item)) next.push(item);
+      });
+      return next;
+    });
+  };
+
+  const selPool = async (k) => {
+    setSel(k);
+    setSavedNotice("");
+    speak(k,"en-US");
+    // 사전에도 없고 캐시에도 없으면 AI 생성
+    if (!unit.vocab[k] && !cache[k]) {
+      await fetchWord(k);
+    }
+  };
+
+  const next = () => {
+    if (si<unit.englishSentences.length-1) {
+      setSi(si+1);
+      setPool([]);
+      setSel(null);
+      setPhraseMode(false);
+      resetPhraseDraft();
+    } else onNext();
+  };
+
+  const d = sel ? getData(sel) : null;
+  const selectedInTeacherVocab = !!(sel && unit.vocab?.[sel]);
+  const saveableKo = String(d?.ko || "").trim();
+  const canSaveSelected = !!(
+    canSaveVocab &&
+    onSaveVocab &&
+    sel &&
+    d &&
+    !loading &&
+    !selectedInTeacherVocab &&
+    saveableKo &&
+    !saveableKo.startsWith("(")
+  );
+  const saveSelectedVocab = () => {
+    if (!canSaveSelected) return;
+    const ok = onSaveVocab(unit.id, sel, d);
+    setSavedNotice(ok ? `${sel} 저장됨` : "저장 실패");
+  };
+
+  return (
+    <div>
+      <SecTitle icon="BookOpen" sub={`STEP 3 · ${si+1}/${unit.englishSentences.length}`}>단어 게임</SecTitle>
+      <p style={{ fontSize:"13px", color:C.muted, marginBottom:"12px" }}>모르는 단어를 탭 → 단어장에 추가 → 선택하면 뜻·유의어·반의어가 나타납니다</p>
+      <div style={{ display:"flex", alignItems:"flex-start", gap:"8px", marginBottom:"16px" }}>
+        <button onClick={()=>speak(sent,"en-US")} style={{ flexShrink:0, padding:"6px", borderRadius:"999px",
+          background:C.coralLight, border:"none", cursor:"pointer", marginTop:"2px" }}>
+          <Icon name="Volume2" size={15} color={C.coral}/>
+        </button>
+        <p style={{ fontSize:"16px", lineHeight:"1.7", margin:0 }}>
+          {tokens.map((w,i)=>{
+            const k = lookupKey(w,i);
+            const inVocab = !!unit.vocab[k];
+            return (
+              <span key={i} onClick={()=>tapWord(w,i)} style={{ cursor:"pointer", borderRadius:"2px", padding:"0 1px",
+                borderBottom:inVocab?`2px dotted ${C.teal}`:"2px dotted transparent",
+                background:pool.includes(k)?C.tealLight:"transparent" }}>{w} </span>
+            );
+          })}
+        </p>
+      </div>
+      {pool.length>0 && (
+        <div style={{ marginBottom:"16px" }}>
+          <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between",
+                        gap:"8px", marginBottom:"6px", flexWrap:"wrap" }}>
+            <p style={{ fontSize:"12px", fontWeight:600, color:C.muted, margin:0 }}>📚 내 단어장</p>
+            {canSaveVocab && (
+              <div style={{ display:"flex", gap:"6px", flexWrap:"wrap" }}>
+                <button onClick={phraseMode ? stopPhraseMode : startPhraseMode}
+                  style={{ padding:"5px 10px", borderRadius:"999px", fontSize:"12px",
+                    fontWeight:700, border:`1px solid ${phraseMode?C.gold:C.border}`,
+                    background:phraseMode?C.gold:"#fff", color:phraseMode?"#fff":C.ink,
+                    cursor:"pointer" }}>
+                  {phraseMode ? "표현 묶기 취소" : "표현 묶기"}
+                </button>
+                {phraseMode && (
+                  <button onClick={resetPhraseDraft}
+                    style={{ padding:"5px 10px", borderRadius:"999px", fontSize:"12px",
+                      fontWeight:700, border:`1px solid ${C.border}`, background:"#fff",
+                      color:C.muted, cursor:"pointer" }}>
+                    선택 해제
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+          <div style={{ display:"flex", flexWrap:"wrap", gap:"8px" }}>
+            {pool.map(k=>{
+              const phraseIndex = phraseParts.indexOf(k);
+              const isPart = phraseIndex >= 0;
+              const isPhrase = !!(unit.vocab?.[k]?.type === "phrase" || k.includes(" "));
+              return (
+                <button key={k} onClick={()=>phraseMode ? togglePhrasePart(k) : selPool(k)}
+                  style={{ padding:"5px 14px", borderRadius:"999px", fontSize:"13px", fontWeight:600, cursor:"pointer",
+                           background:isPart?C.gold:(sel===k?C.teal:C.tealLight),
+                           color:(isPart||sel===k)?"#fff":C.teal,
+                           border:`1px solid ${isPart?C.gold:(sel===k?C.teal:"#cfe6e1")}`,
+                           display:"inline-flex", alignItems:"center", gap:"5px" }}>
+                  {isPart && <span style={{ fontSize:"11px", fontWeight:800 }}>{phraseIndex+1}</span>}
+                  {k}
+                  {isPhrase && <span style={{ fontSize:"10px", opacity:0.85 }}>표현</span>}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {canSaveVocab && phraseMode && (
+        <div style={{ borderRadius:"14px", padding:"14px", marginBottom:"16px",
+          background:"#fff8e5", border:`1px solid ${C.gold}66` }}>
+          <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between",
+                        gap:"8px", flexWrap:"wrap", marginBottom:"10px" }}>
+            <div>
+              <p style={{ margin:0, fontSize:"12px", fontWeight:800, color:C.gold }}>표현 묶기</p>
+              <p style={{ margin:"2px 0 0", fontSize:"12px", color:C.muted }}>
+                단어 2개 이상을 선택하고 표현과 뜻을 저장하세요.
+              </p>
+            </div>
+            <span style={{ fontSize:"12px", color:C.muted }}>
+              선택 {phraseParts.length}개
+            </span>
+          </div>
+          <div style={{ display:"grid", gridTemplateColumns:"1fr", gap:"8px" }}>
+            <input value={phraseText} onChange={e=>setPhraseText(e.target.value)}
+              placeholder="표현 예: look up, as a result"
+              style={{ width:"100%", padding:"9px 12px", borderRadius:"10px",
+                border:`1px solid ${C.border}`, fontSize:"14px", outline:"none" }}/>
+            <input value={phraseKo} onChange={e=>setPhraseKo(e.target.value)}
+              placeholder="한글 뜻 예: 찾아보다"
+              style={{ width:"100%", padding:"9px 12px", borderRadius:"10px",
+                border:`1px solid ${C.border}`, fontSize:"14px", outline:"none" }}/>
+            <input value={phraseSyn} onChange={e=>setPhraseSyn(e.target.value)}
+              placeholder="유의 표현, 콤마로 구분 예: search for, find"
+              style={{ width:"100%", padding:"9px 12px", borderRadius:"10px",
+                border:`1px solid ${C.border}`, fontSize:"14px", outline:"none" }}/>
+            <input value={phraseAnt} onChange={e=>setPhraseAnt(e.target.value)}
+              placeholder="반대 표현, 콤마로 구분"
+              style={{ width:"100%", padding:"9px 12px", borderRadius:"10px",
+                border:`1px solid ${C.border}`, fontSize:"14px", outline:"none" }}/>
+            <input value={phraseNote} onChange={e=>setPhraseNote(e.target.value)}
+              placeholder="수업용 메모 또는 설명"
+              style={{ width:"100%", padding:"9px 12px", borderRadius:"10px",
+                border:`1px solid ${C.border}`, fontSize:"14px", outline:"none" }}/>
+          </div>
+          <div style={{ display:"flex", gap:"8px", flexWrap:"wrap", marginTop:"10px" }}>
+            {allowAiLookup && (
+              <Btn onClick={recommendPhrase} disabled={phraseLoading || !phraseText.trim()}>
+                {phraseLoading ? "추천 중..." : "뜻 추천"}
+              </Btn>
+            )}
+            <Btn primary onClick={savePhrase} disabled={phraseParts.length < 2 || !phraseText.trim() || !phraseKo.trim()}>
+              <Icon name="Save" size={15} color="#fff"/>표현 저장
+            </Btn>
+          </div>
+        </div>
+      )}
+
+      {/* 로딩 표시 */}
+      {sel && loading && !d && (
+        <div style={{ borderRadius:"14px", padding:"20px", marginBottom:"16px", textAlign:"center",
+          background:C.cream, border:`1px solid ${C.border}` }}>
+          <span className="spin" style={{ display:"inline-block", marginRight:"8px" }}>
+            <Icon name="Loader2" size={16} color={C.teal}/>
+          </span>
+          <span style={{ fontSize:"14px", color:C.muted }}>"{sel}" 단어 정보를 불러오는 중...</span>
+        </div>
+      )}
+
+      {d && (
+        <div style={{ borderRadius:"14px", padding:"14px", marginBottom:"16px",
+          background:C.cream, border:`1px solid ${C.border}` }}>
+          <div style={{ display:"flex", alignItems:"flex-start", justifyContent:"space-between",
+                        gap:"12px", marginBottom:"10px", flexWrap:"wrap" }}>
+            <div style={{ minWidth:0, flex:"1 1 220px" }}>
+              <span style={{ fontSize:"11px", fontWeight:700, color:C.coral }}>뜻</span>
+              <p style={{ fontSize:"17px", fontWeight:700, margin:"2px 0 0" }}>
+                {sel} <span style={{ fontSize:"15px", fontWeight:400, color:C.ink }}>— {d.ko}</span>
+              </p>
+            </div>
+            {canSaveVocab && selectedInTeacherVocab && (
+              <span style={{ display:"inline-flex", alignItems:"center", gap:"5px",
+                padding:"6px 10px", borderRadius:"999px", background:C.tealLight,
+                color:C.teal, fontSize:"12px", fontWeight:700, flexShrink:0 }}>
+                <Icon name="Check" size={13} color={C.teal}/>저장됨
+              </span>
+            )}
+            {canSaveVocab && d.type === "phrase" && (
+              <button onClick={loadSelectedPhraseForEdit}
+                style={{ display:"inline-flex", alignItems:"center", gap:"6px", padding:"7px 12px",
+                  borderRadius:"999px", background:"#fff", color:C.gold, border:`1px solid ${C.gold}88`,
+                  cursor:"pointer", fontSize:"12px", fontWeight:700, flexShrink:0 }}>
+                표현 수정
+              </button>
+            )}
+            {canSaveSelected && (
+              <button onClick={saveSelectedVocab}
+                style={{ display:"inline-flex", alignItems:"center", gap:"6px", padding:"7px 12px",
+                  borderRadius:"999px", background:C.teal, color:"#fff", border:"none",
+                  cursor:"pointer", fontSize:"12px", fontWeight:700, flexShrink:0 }}>
+                <Icon name="Save" size={13} color="#fff"/>교사 단어장에 저장
+              </button>
+            )}
+          </div>
+          {savedNotice && (
+            <p style={{ margin:"-4px 0 10px", color:C.teal, fontSize:"12px", fontWeight:700 }}>
+              {savedNotice}
+            </p>
+          )}
+          {d.type === "phrase" && Array.isArray(d.parts) && d.parts.length > 0 && (
+            <p style={{ margin:"-2px 0 10px", color:C.muted, fontSize:"12px" }}>
+              구성: {d.parts.join(" + ")}
+            </p>
+          )}
+          {d.note && (
+            <p style={{ margin:"-2px 0 10px", color:C.muted, fontSize:"12px" }}>
+              메모: {d.note}
+            </p>
+          )}
+          {[["유의어",d.syn,C.teal,C.tealLight],["반의어",d.ant,C.coral,C.coralLight]].map(([lbl,words,col,bg])=>(
+            <div key={lbl} style={{ marginBottom:"8px" }}>
+              <span style={{ fontSize:"11px", fontWeight:700, color:col }}>{lbl}</span>
+              <div style={{ display:"flex", flexWrap:"wrap", gap:"6px", marginTop:"4px" }}>
+                {(words||[]).filter(Boolean).length===0
+                  ? <span style={{ fontSize:"12px", color:C.muted }}>—</span>
+                  : (words||[]).filter(Boolean).map(w=>(
+                    <button key={w} onClick={()=>speak(w,"en-US")}
+                      style={{ padding:"4px 10px", borderRadius:"8px", fontSize:"13px", cursor:"pointer",
+                               background:bg, color:col, border:"none",
+                               display:"inline-flex", alignItems:"center", gap:"4px" }}>
+                      <Icon name="Volume2" size={11} color={col}/>{w}
+                    </button>
+                  ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+      <div style={{ display:"flex", gap:"8px", flexWrap:"wrap" }}>
+        <Btn onClick={onPrev}>이전</Btn>
+        <Btn primary onClick={next}>
+          {si<unit.englishSentences.length-1?<>다음 문장<Icon name="ArrowRight" size={15} color="#fff"/></>:<>독해 배열로<Icon name="ArrowRight" size={15} color="#fff"/></>}
+        </Btn>
+      </div>
+    </div>
+  );
+}
+
+/* ── Step 4 ── */
+function GameStep4({ unit, speak, onPrev, onRestart, assignment=null, startedAt=null, onAssignmentComplete=null }) {
+  const [si, setSi]         = useState(0);
+  const [arranged, setArr]  = useState([]);
+  const [bank, setBank]     = useState(()=>shuffleArr(unit.koreanChunks[0]||[]));
+  const [status, setStatus] = useState(null);
+  const [results, setResults] = useState([]);
+  const [checkedThisSentence, setCheckedThisSentence] = useState(false);
+  const [done, setDone]     = useState(false);
+  const [saveStatus, setSaveStatus] = useState("");
+  const savedRef = useRef(false);
+  const answer = unit.koreanChunks[si]||[];
+
+  const pick = (c,i) => { if(status==="correct") return; setArr(a=>[...a,c]); setBank(b=>b.filter((_,j)=>j!==i)); setStatus(null); };
+  const undo = () => {
+    if (!arranged.length||status==="correct") return;
+    const last = arranged[arranged.length-1];
+    setArr(a=>a.slice(0,-1)); setBank(b=>[...b,last]); setStatus(null);
+  };
+  const check = async () => {
+    const ok = arranged.length===answer.length && arranged.every((c,i)=>c===answer[i]);
+    setStatus(ok?"correct":"wrong");
+    if (!checkedThisSentence) {
+      setResults(r => {
+        const next = [...r];
+        next[si] = ok;
+        return next;
+      });
+      setCheckedThisSentence(true);
+    }
+    await speak(ok?"정답이에요":"오답이에요. 다시 시도하세요","ko-KR");
+  };
+  const retry = () => { setArr([]); setBank(shuffleArr(answer)); setStatus(null); };
+  const nextSent = () => {
+    if (si<unit.koreanChunks.length-1) {
+      const ni=si+1; setSi(ni); setArr([]); setBank(shuffleArr(unit.koreanChunks[ni]||[])); setStatus(null); setCheckedThisSentence(false);
+    } else setDone(true);
+  };
+
+  useEffect(() => {
+    if (!done || savedRef.current || !onAssignmentComplete) return;
+    savedRef.current = true;
+    const total = unit.koreanChunks.length || 0;
+    const correct = results.filter(Boolean).length;
+    const score = total ? Math.round((correct/total)*100) : 0;
+    const startedMs = startedAt ? new Date(startedAt).getTime() : Date.now();
+    const duration = Math.max(0, Math.round((Date.now() - startedMs) / 1000));
+    setSaveStatus("과제 기록 저장 중...");
+    onAssignmentComplete({
+      started_at:startedAt,
+      duration_seconds:duration,
+      score,
+      total_items:total,
+      correct_first_try:correct,
+      raw:{ results }
+    }).then(()=>setSaveStatus("과제 기록 저장 완료"))
+      .catch(e=>{ savedRef.current=false; setSaveStatus(`과제 기록 저장 실패: ${e.message}`); });
+  }, [done]);
+
+  if (done) {
+    const total=unit.koreanChunks.length, correct=results.filter(Boolean).length;
+    const score=Math.round((correct/total)*100);
+    const tone = scoreTone(score);
+    return (
+      <div style={{ textAlign:"center", padding:"32px 0" }}>
+        <Icon name="Sparkles" size={38} color={C.coral} style={{ marginBottom:"12px" }}/>
+        <h2 style={{ fontSize:"22px", fontWeight:700, margin:"0 0 4px" }}>학습 완료!</h2>
+        <p style={{ fontSize:"13px", color:C.muted, marginBottom:"20px" }}>{unit.title}</p>
+        <div style={{ display:"inline-block", borderRadius:"20px", padding:"24px 40px", marginBottom:"24px",
+          background:tone.bg, color:tone.color }}>
+          <p style={{ fontSize:"13px", opacity:0.8, margin:0 }}>성공률</p>
+          <p style={{ fontSize:"48px", fontWeight:700, margin:"4px 0" }}>{score}%</p>
+          <p style={{ fontSize:"12px", opacity:0.8, margin:0 }}>{total}문장 중 첫 시도 {correct}문장 정답</p>
+        </div>
+        {assignment && <p style={{ margin:"-12px 0 18px", color:C.muted, fontSize:"13px" }}>{saveStatus}</p>}
+        <div>
+          <Btn primary onClick={onRestart}><Icon name="RotateCcw" size={15} color="#fff"/>처음부터 다시</Btn>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <SecTitle icon="ListOrdered" sub={`STEP 4 · ${si+1}/${unit.koreanChunks.length}`}>직독직해 배열 게임</SecTitle>
+      <div style={{ display:"flex", alignItems:"flex-start", gap:"8px", marginBottom:"12px" }}>
+        <button onClick={()=>speak(unit.englishSentences[si],"en-US")}
+          style={{ flexShrink:0, padding:"6px", borderRadius:"999px", background:C.coralLight, border:"none", cursor:"pointer", marginTop:"2px" }}>
+          <Icon name="Volume2" size={15} color={C.coral}/>
+        </button>
+        <p style={{ fontSize:"16px", fontWeight:600, lineHeight:"1.7", margin:0 }}>{unit.englishSentences[si]}</p>
+      </div>
+      <p style={{ fontSize:"13px", color:C.muted, marginBottom:"12px" }}>의미 단위 조각을 순서대로 탭해 한글 해석을 완성하세요.</p>
+
+      {/* 배열 영역 */}
+      <div style={{ minHeight:"52px", borderRadius:"14px", padding:"10px 12px", marginBottom:"12px",
+        display:"flex", flexWrap:"wrap", gap:"6px", alignItems:"center",
+        background:status==="correct"?C.tealLight:status==="wrong"?C.coralLight:C.cream,
+        border:`1px dashed ${status==="wrong"?C.coral:"#cfc6b5"}` }}>
+        {!arranged.length && <span style={{ fontSize:"13px", color:"#b3ac9e" }}>여기에 순서대로 배열됩니다</span>}
+        {arranged.map((c,i)=>(
+          <span key={i} style={{ padding:"5px 12px", borderRadius:"10px", fontSize:"13px", fontWeight:500,
+            background:C.paper, border:`1px solid ${C.border}` }}>{c}</span>
+        ))}
+      </div>
+
+      {/* 조각 은행 */}
+      <div style={{ display:"flex", flexWrap:"wrap", gap:"8px", marginBottom:"16px" }}>
+        {bank.map((c,i)=>(
+          <button key={i} onClick={()=>pick(c,i)}
+            style={{ padding:"8px 14px", borderRadius:"10px", fontSize:"13px", fontWeight:600,
+                     background:C.teal, color:"#fff", border:"none", cursor:"pointer" }}>{c}</button>
+        ))}
+      </div>
+
+      {status==="correct" && (
+        <p style={{ display:"flex", alignItems:"center", gap:"6px", fontSize:"13px", fontWeight:600, color:C.teal, marginBottom:"12px" }}>
+          <Icon name="Check" size={15} color={C.teal}/>정답이에요!
+        </p>
+      )}
+      {status==="wrong" && (
+        <p style={{ display:"flex", alignItems:"center", gap:"6px", fontSize:"13px", fontWeight:600, color:C.coral, marginBottom:"12px" }}>
+          <Icon name="X" size={15} color={C.coral}/>오답이에요. 다시 시도하세요.
+        </p>
+      )}
+
+      <div style={{ display:"flex", gap:"8px", flexWrap:"wrap" }}>
+        <Btn onClick={onPrev}>이전 단계</Btn>
+        {status!=="correct" && <Btn onClick={undo} disabled={!arranged.length}><Icon name="RotateCcw" size={13} color={C.ink}/>되돌리기</Btn>}
+        {status==="wrong"   && <Btn onClick={retry}>다시 풀기</Btn>}
+        {status!=="correct" && <Btn primary onClick={check} disabled={bank.length>0}><Icon name="Check" size={15} color="#fff"/>정답 확인</Btn>}
+        {status==="correct" && (
+          <Btn primary onClick={nextSent}>
+            {si<unit.koreanChunks.length-1?<>다음 문장<Icon name="ArrowRight" size={15} color="#fff"/></>:<>결과 보기<Icon name="ArrowRight" size={15} color="#fff"/></>}
+          </Btn>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* ── 유틸 ── */
+function shuffleArr(arr) {
+  const a=[...arr];
+  for (let i=a.length-1;i>0;i--) { const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; }
+  return a;
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+<script>
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./service-worker.js").catch(() => {});
+  });
+}
+</script>
+</body>
+</html>

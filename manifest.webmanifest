@@ -1,0 +1,18 @@
+{
+  "name": "MK-WC 영어 단어 독해 게임",
+  "short_name": "MK-WC",
+  "description": "교사가 배포하고 학생이 과제를 수행하는 영어 단어·독해 게임",
+  "start_url": "./index.html?mode=student",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f5f0e8",
+  "theme_color": "#1a2332",
+  "icons": [
+    {
+      "src": "./mk-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
